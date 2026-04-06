@@ -9,6 +9,7 @@ import javax.sql.DataSource;
 
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.injector.DefaultSqlInjector;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import org.apache.ibatis.io.VFS;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -40,6 +41,10 @@ public class MyBatisConfig
     private Environment env;
 
     static final String DEFAULT_RESOURCE_PATTERN = "**/*.class";
+
+    @Autowired(required = false)
+    private MybatisPlusInterceptor mybatisPlusInterceptor;
+
 
     public static String setTypeAliasesPackage(String typeAliasesPackage)
     {
@@ -131,6 +136,11 @@ public class MyBatisConfig
         sessionFactory.setTypeAliasesPackage(typeAliasesPackage);
         sessionFactory.setMapperLocations(resolveMapperLocations(StringUtils.split(mapperLocations, ",")));
         sessionFactory.setConfigLocation(new DefaultResourceLoader().getResource(configLocation));
+
+        // 注入分页插件等 MybatisPlus 拦截器
+        if (mybatisPlusInterceptor != null) {
+            sessionFactory.setPlugins(mybatisPlusInterceptor);
+        }
 
 
         // 关键：启用 MyBatis-Plus 默认 SQL 注入（否则 BaseMapper 内置方法如 selectList 无法绑定）
