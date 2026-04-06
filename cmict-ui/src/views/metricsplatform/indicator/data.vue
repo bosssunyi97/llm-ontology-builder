@@ -390,9 +390,7 @@ export default {
           formData.countSql = encryptedCode(formData.countSql);
         }
 
-        const isUnHook =
-          (this.currentRow && this.currentRow.hookStatusName === "未挂接") ||
-          formData.hookStatus !== "HOOK";
+        const isUnHook = formData.hookStatus !== "HOOK";
 
         try {
           this.dialogSubmitting = true;

@@ -233,9 +233,10 @@ export default {
     initData(data) {
       const base = this.initForm();
       const merged = Object.assign(base, data || {});
-      // 兼容后端把详情拆在 dataApiDetails 里
+      // 兼容后端把详情拆在 dataApiDetails 里，排除 id 防止子表 id 覆盖主表 id
       if (merged.dataApiDetails && typeof merged.dataApiDetails === "object") {
-        Object.assign(merged, merged.dataApiDetails);
+        const { id: _ignored, ...details } = merged.dataApiDetails;
+        Object.assign(merged, details);
       }
       Object.keys(merged).forEach(k => {
         this.$set(this.submitForm, k, merged[k]);
