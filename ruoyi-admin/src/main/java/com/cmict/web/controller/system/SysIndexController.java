@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.cmict.common.config.RuoYiConfig;
+import com.cmict.common.config.CmictConfig;
 import com.cmict.common.core.domain.AjaxResult;
 import com.cmict.common.core.domain.entity.SysUser;
 import com.cmict.common.utils.SecurityUtils;
@@ -23,7 +23,7 @@ public class SysIndexController
 {
     /** 系统基础配置 */
     @Autowired
-    private RuoYiConfig ruoyiConfig;
+    private CmictConfig ruoyiConfig;
 
     @Autowired
     private ISysUserService userService;

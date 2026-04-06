@@ -13,6 +13,25 @@ ruoyi:
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
 
+  # mybatis-plus
+  mybatis-plus:
+    # 实体类包路径
+    typeAliasesPackage: com.cmict.*
+    # mapper xml 文件位置
+    mapperLocations: classpath*:mapper/**/*.xml
+    # 全局配置
+    global-config:
+      db-config:
+        id-type: auto
+        logic-delete-value: 1
+        logic-not-delete-value: 0
+    configuration:
+      # 开启驼峰命名转换
+      map-underscore-to-camel-case: true
+      # 日志输出
+      log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+
 # 开发环境配置
 server:
   # 服务器的HTTP端口，默认为8080
