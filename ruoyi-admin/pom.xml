@@ -82,6 +82,13 @@
             <version>3.5.7</version>
         </dependency>
 
+        <!-- 兼容 dbapi 迁移模块：MyBatis-Plus 基础类型（仅用于编译 Page 等类型） -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-extension</artifactId>
+            <version>3.5.7</version>
+        </dependency>
+
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-jsqlparser</artifactId>

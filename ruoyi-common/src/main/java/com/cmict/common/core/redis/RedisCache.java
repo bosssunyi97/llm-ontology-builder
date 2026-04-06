@@ -12,6 +12,7 @@ import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
+import com.alibaba.fastjson2.JSON;
 
 /**
  * spring redis 工具类
@@ -106,6 +107,31 @@ public class RedisCache
     {
         ValueOperations<String, T> operation = redisTemplate.opsForValue();
         return operation.get(key);
+    }
+
+    /**
+     * 获得缓存的基本对象（带类型转换）。
+     *
+     * 说明：由于 RedisTemplate 的 ValueSerializer 可能反序列化为 JSONObject/Map，
+     * 这里做一次兜底转换，避免业务侧强制类型转换失败。
+     *
+     * @param key 缓存键值
+     * @param clazz 目标类型
+     * @return 目标类型对象
+     */
+    public <T> T getCacheObject(final String key, Class<T> clazz)
+    {
+        Object value = redisTemplate.opsForValue().get(key);
+        if (value == null)
+        {
+            return null;
+        }
+        if (clazz.isInstance(value))
+        {
+            return clazz.cast(value);
+        }
+        // 兜底：JSONObject/Map/String 等 → JSON → 目标类型
+        return JSON.parseObject(JSON.toJSONString(value), clazz);
     }
 
     /**
