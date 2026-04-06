@@ -235,7 +235,7 @@ export default {
       const merged = Object.assign(base, data || {});
       // 兼容后端把详情拆在 dataApiDetails 里
       if (merged.dataApiDetails && typeof merged.dataApiDetails === "object") {
-        merged = Object.assign(merged, merged.dataApiDetails);
+        Object.assign(merged, merged.dataApiDetails);
       }
       Object.keys(merged).forEach(k => {
         this.$set(this.submitForm, k, merged[k]);
