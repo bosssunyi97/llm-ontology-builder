@@ -33,6 +33,7 @@ public class MetadataSkillServiceImpl extends ServiceImpl<MetadataSkillMapper, M
         LambdaQueryWrapper<MetadataSkill> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StrUtil.isNotBlank(param.getSkillCode()), MetadataSkill::getSkillCode, param.getSkillCode())
                 .like(StrUtil.isNotBlank(param.getSkillName()), MetadataSkill::getSkillName, param.getSkillName())
+                .eq(StrUtil.isNotBlank(param.getDsId()), MetadataSkill::getDsId, param.getDsId())
                 .orderByDesc(MetadataSkill::getCreateTime);
         return page(page, wrapper);
     }

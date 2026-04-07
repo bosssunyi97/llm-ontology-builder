@@ -37,6 +37,12 @@ public class MetadataSkill extends Model<MetadataSkill> {
     @Schema(description = "技能名称")
     private String skillName;
 
+    @Schema(description = "数据源ID")
+    private String dsId;
+
+    @Schema(description = "数据源名称")
+    private String dsName;
+
     @Schema(description = "技能内容")
     private String skillContent;
 

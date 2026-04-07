@@ -18,4 +18,7 @@ public class MetadataSkillParam implements Serializable {
 
     @Schema(description = "技能名称")
     private String skillName;
+
+    @Schema(description = "数据源ID")
+    private String dsId;
 }

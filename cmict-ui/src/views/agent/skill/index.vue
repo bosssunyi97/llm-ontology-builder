@@ -21,6 +21,22 @@
             @keyup.enter.native="handleQuery"
           />
         </el-form-item>
+        <el-form-item label="数据源" prop="dsId">
+          <el-select
+            v-model="queryParams.dsId"
+            placeholder="请选择数据源"
+            clearable
+            style="width: 200px"
+            filterable
+          >
+            <el-option
+              v-for="item in dsOptions"
+              :key="item.id"
+              :label="item.dsName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
           <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
@@ -41,6 +57,7 @@
         <el-table-column type="index" label="序号" width="60" />
         <el-table-column label="技能编码" prop="skillCode" width="200" :show-overflow-tooltip="true" />
         <el-table-column label="技能名称" prop="skillName" width="220" :show-overflow-tooltip="true" />
+        <el-table-column label="数据源名称" prop="dsName" width="160" :show-overflow-tooltip="true" />
         <el-table-column label="技能内容" prop="skillContent" :show-overflow-tooltip="true" />
         <el-table-column label="创建者" prop="createBy" width="120" />
         <el-table-column label="创建时间" prop="createTime" width="160" />
@@ -92,6 +109,8 @@
       <el-descriptions :column="2" border size="small" v-if="detailData">
         <el-descriptions-item label="技能编码">{{ detailData.skillCode }}</el-descriptions-item>
         <el-descriptions-item label="技能名称">{{ detailData.skillName }}</el-descriptions-item>
+        <el-descriptions-item label="数据源名称">{{ detailData.dsName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="数据源ID">{{ detailData.dsId || '-' }}</el-descriptions-item>
         <el-descriptions-item label="创建者">{{ detailData.createBy }}</el-descriptions-item>
         <el-descriptions-item label="创建时间">{{ detailData.createTime }}</el-descriptions-item>
         <el-descriptions-item label="更新者">{{ detailData.updateBy }}</el-descriptions-item>
@@ -108,7 +127,7 @@
 </template>
 
 <script>
-import { skillPage, skillDetail, skillUpdate, skillDelete } from "./api";
+import { skillPage, skillDetail, skillUpdate, skillDelete, dataSourceList } from "./api";
 
 export default {
   name: "MetadataSkill",
@@ -124,8 +143,12 @@ export default {
         pageNum: 1,
         pageSize: 10,
         skillCode: "",
-        skillName: ""
+        skillName: "",
+        dsId: ""
       },
+
+      // 数据源下拉选项
+      dsOptions: [],
 
       // 编辑弹窗
       editOpen: false,
@@ -150,8 +173,20 @@ export default {
   },
   created() {
     this.getList();
+    this.getDsOptions();
   },
   methods: {
+    async getDsOptions() {
+      try {
+        const res = await dataSourceList();
+        if (res && res.code === 200) {
+          this.dsOptions = res.data || [];
+        }
+      } catch (e) {
+        console.error("加载数据源列表失败", e);
+      }
+    },
+
     async getList() {
       try {
         this.loading = true;
@@ -176,6 +211,7 @@ export default {
     resetQuery() {
       this.queryParams.skillCode = "";
       this.queryParams.skillName = "";
+      this.queryParams.dsId = "";
       this.queryParams.pageNum = 1;
       if (this.$refs.queryForm) {
         this.$refs.queryForm.clearValidate();

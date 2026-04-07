@@ -35,3 +35,11 @@ export function skillDelete(data) {
     data
   });
 }
+
+// 数据源列表（用于下拉筛选）
+export function dataSourceList() {
+  return request({
+    url: "/datasource/list",
+    method: "get"
+  });
+}
