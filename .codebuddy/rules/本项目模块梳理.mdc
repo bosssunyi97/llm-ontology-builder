@@ -1,0 +1,9 @@
+---
+description: 
+alwaysApply: true
+enabled: true
+updatedAt: 2026-04-07T02:34:05.493Z
+provider: 
+---
+
+1.AI、Agent + skill 提示词的功能都在 com.cmict.dbapi.agent 中写

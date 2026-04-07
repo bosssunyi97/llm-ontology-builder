@@ -73,6 +73,11 @@ spring:
     basename: i18n/messages
   profiles:
     active: druid
+  datasource:
+    dynamic:
+      # 开启 dbapi 动态多数据源（DsProcessorConfig、DbapiRoutingDataSourceConfig 依赖此开关）
+      enabled: true
+      strict: true
   # 文件上传
   servlet:
     multipart:

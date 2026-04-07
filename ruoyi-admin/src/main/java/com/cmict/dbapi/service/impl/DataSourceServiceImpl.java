@@ -5,8 +5,9 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
+import com.alibaba.druid.pool.DruidDataSource;
+import com.baomidou.dynamic.datasource.creator.DataSourceCreator;
 import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
-import com.baomidou.dynamic.datasource.creator.hikaricp.HikariDataSourceCreator;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -34,6 +35,7 @@ import com.cmict.frame.redis.util.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
@@ -56,25 +58,60 @@ public class DataSourceServiceImpl extends ServiceImpl<DataSourceMapper, DataSou
     private final javax.sql.DataSource dataSource;
 
     /**
-     * dynamic-datasource 的 DataSourceCreator（可能不存在：例如禁用/排除其自动配置时）。
+     * dbapi 专用 DynamicRoutingDataSource（优先使用）。
      */
-    private final HikariDataSourceCreator dataSourceCreator;
+    private final DynamicRoutingDataSource dbapiRoutingDataSource;
+
+    /**
+     * dynamic-datasource 的 DataSourceCreator（可能不存在：例如排除了自动配置）。
+     */
+    private final DataSourceCreator dataSourceCreator;
 
     private List<String> defaultDsNames;
 
-    public DataSourceServiceImpl(javax.sql.DataSource ds, ObjectProvider<HikariDataSourceCreator> dsCreatorProvider) {
+    public DataSourceServiceImpl(javax.sql.DataSource ds,
+                                 @Qualifier("dbapiRoutingDataSource") ObjectProvider<DynamicRoutingDataSource> dbapiDsProvider,
+                                 ObjectProvider<DataSourceCreator> dsCreatorProvider) {
         this.dataSource = ds;
+        this.dbapiRoutingDataSource = dbapiDsProvider != null ? dbapiDsProvider.getIfAvailable() : null;
         this.dataSourceCreator = dsCreatorProvider != null ? dsCreatorProvider.getIfAvailable() : null;
 
-        // 迁移适配：若依工程默认 DataSource 可能是 DruidDataSource（非 DynamicRoutingDataSource）。
-        // 为避免启动期 ClassCastException，这里做类型判断；若未启用动态数据源，则相关能力降级。
-        if (this.dataSource instanceof DynamicRoutingDataSource dynamicRoutingDataSource) {
-            this.defaultDsNames = CollUtil.newArrayList(dynamicRoutingDataSource.getDataSources().keySet());
+        DynamicRoutingDataSource routingDataSource = resolveRoutingDataSource();
+        if (routingDataSource != null) {
+            this.defaultDsNames = CollUtil.newArrayList(routingDataSource.getDataSources().keySet());
             log.info("加载默认数据源：{}", this.defaultDsNames);
         } else {
             this.defaultDsNames = CollUtil.newArrayList();
-            log.warn("当前 DataSource 类型为 {}，未启用 dynamic-datasource，dbapi 动态数据源能力将降级", this.dataSource.getClass().getName());
+            log.warn("未获取到 DynamicRoutingDataSource，当前主 DataSource 类型为 {}，dbapi 动态数据源能力将降级", this.dataSource.getClass().getName());
         }
+    }
+
+    private DynamicRoutingDataSource resolveRoutingDataSource() {
+        if (this.dbapiRoutingDataSource != null) {
+            return this.dbapiRoutingDataSource;
+        }
+        if (this.dataSource instanceof DynamicRoutingDataSource dynamicRoutingDataSource) {
+            return dynamicRoutingDataSource;
+        }
+        return null;
+    }
+
+    private javax.sql.DataSource buildDruidDataSource(DataSourceProperty property) {
+        DruidDataSource druid = new DruidDataSource();
+        druid.setName(property.getPoolName());
+        druid.setDriverClassName(property.getDriverClassName());
+        druid.setUrl(property.getUrl());
+        druid.setUsername(property.getUsername());
+        druid.setPassword(property.getPassword());
+        druid.setInitialSize(1);
+        druid.setMinIdle(1);
+        druid.setMaxActive(8);
+        druid.setMaxWait(30000);
+        druid.setValidationQuery("SELECT 1");
+        druid.setTestWhileIdle(true);
+        druid.setTestOnBorrow(false);
+        druid.setTestOnReturn(false);
+        return druid;
     }
 
     @Autowired
@@ -87,20 +124,18 @@ public class DataSourceServiceImpl extends ServiceImpl<DataSourceMapper, DataSou
 
     @Override
     public List<String> getCurrentDsNames() {
-        if (dataSource instanceof DynamicRoutingDataSource dynamicRoutingDataSource) {
-            return CollUtil.newArrayList(dynamicRoutingDataSource.getDataSources().keySet());
+        DynamicRoutingDataSource routingDataSource = resolveRoutingDataSource();
+        if (routingDataSource != null) {
+            return CollUtil.newArrayList(routingDataSource.getDataSources().keySet());
         }
         return CollUtil.newArrayList();
     }
 
     @Override
     public void addCurrentDs(DataSourceInfo dsInfo) {
-        if (!(dataSource instanceof DynamicRoutingDataSource dynamicRoutingDataSource)) {
-            log.warn("未启用 dynamic-datasource，跳过 addCurrentDs({})", dsInfo != null ? dsInfo.getId() : null);
-            return;
-        }
-        if (dataSourceCreator == null) {
-            log.warn("未找到 HikariDataSourceCreator Bean，跳过 addCurrentDs({})", dsInfo != null ? dsInfo.getId() : null);
+        DynamicRoutingDataSource routingDataSource = resolveRoutingDataSource();
+        if (routingDataSource == null) {
+            log.warn("未获取到 DynamicRoutingDataSource，跳过 addCurrentDs({})", dsInfo != null ? dsInfo.getId() : null);
             return;
         }
         DataSourceProperty property = new DataSourceProperty();
@@ -109,13 +144,21 @@ public class DataSourceServiceImpl extends ServiceImpl<DataSourceMapper, DataSou
         property.setUrl(dsInfo.getJdbcUrl());
         property.setUsername(dsInfo.getUsername());
         property.setPassword(dsInfo.getPassword());
-        javax.sql.DataSource ds = dataSourceCreator.createDataSource(property);
-        dynamicRoutingDataSource.addDataSource(dsInfo.getId(), ds);
+
+        javax.sql.DataSource ds;
+        if (dataSourceCreator != null && dataSourceCreator.support(property)) {
+            ds = dataSourceCreator.createDataSource(property);
+        } else {
+            ds = buildDruidDataSource(property);
+            log.warn("未找到可用 DataSourceCreator，已使用 DruidDataSource 兜底创建数据源({})", dsInfo != null ? dsInfo.getId() : null);
+        }
+        routingDataSource.addDataSource(dsInfo.getId(), ds);
     }
 
     @Override
     public void removeInvalidDs() {
-        if (!(dataSource instanceof DynamicRoutingDataSource dynamicRoutingDataSource)) {
+        DynamicRoutingDataSource routingDataSource = resolveRoutingDataSource();
+        if (routingDataSource == null) {
             return;
         }
         List<String> currentDsList = getCurrentDsNames();
@@ -127,7 +170,7 @@ public class DataSourceServiceImpl extends ServiceImpl<DataSourceMapper, DataSou
         for (String ds : currentDsList) {
             if (!defaultDsNames.contains(ds) && !dsCaches.contains(ds)) {
                 try {
-                    dynamicRoutingDataSource.removeDataSource(ds);
+                    routingDataSource.removeDataSource(ds);
                     log.info("移除无效数据源{}", ds);
                 } catch (Exception e) {
                     log.error("移除无效数据源{}失败", ds, e);

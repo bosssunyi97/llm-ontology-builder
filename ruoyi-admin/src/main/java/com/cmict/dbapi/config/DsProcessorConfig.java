@@ -1,5 +1,8 @@
 package com.cmict.dbapi.config;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.dynamic.datasource.aop.DynamicDataSourceAnnotationAdvisor;
+import com.baomidou.dynamic.datasource.aop.DynamicDataSourceAnnotationInterceptor;
 import com.baomidou.dynamic.datasource.processor.DsJakartaHeaderProcessor;
 import com.baomidou.dynamic.datasource.processor.DsJakartaSessionProcessor;
 import com.baomidou.dynamic.datasource.processor.DsProcessor;
@@ -17,6 +20,9 @@ import org.springframework.context.expression.BeanFactoryResolver;
 
 /**
  * 数据源处理器配置
+ * <p>
+ * 因为 DynamicDataSourceAutoConfiguration 被启动类排除（避免与若依 Druid 主库冲突），
+ * 需要在此手动注册 @DS 注解的 AOP 切面，否则 @DS 注解将完全无效。
  *
  * @author wangzh
  * @version 2023/8/18
@@ -47,5 +53,17 @@ public class DsProcessorConfig {
         sessionProcessor.setNextProcessor(dsDynamicProcessor);
         dsDynamicProcessor.setNextProcessor(spelExpressionProcessor);
         return headerProcessor;
+    }
+
+    /**
+     * 手动注册 @DS 注解的 AOP 切面。
+     * DynamicDataSourceAutoConfiguration 被排除后，其内部的 DynamicDataSourceAopConfiguration
+     * 也不会自动加载，需要在此手动补充，否则 @DS 注解完全无效。
+     */
+    @Bean
+    public DynamicDataSourceAnnotationAdvisor dynamicDataSourceAnnotationAdvisor(DsProcessor dsProcessor) {
+        DynamicDataSourceAnnotationInterceptor interceptor =
+                new DynamicDataSourceAnnotationInterceptor(false, dsProcessor);
+        return new DynamicDataSourceAnnotationAdvisor(interceptor, DS.class);
     }
 }

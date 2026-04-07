@@ -1,0 +1,49 @@
+---
+description: 
+alwaysApply: true
+enabled: true
+updatedAt: 2026-04-07T02:36:22.934Z
+provider: 
+---
+
+一、语义压缩成skills
+**Flow 1：技能中心建设流程**（仅调整第 3、4 步，其余不变）：
+
+1. 动态数据源连接（不变）
+2. 数据库表元数据抽取（JDBC DatabaseMetaData + 采样数据，不变）
+3. **语义压缩**（Spring AI ChatClient 调用 LLM）：
+    - 输入：原始 DDL + 采样数据 + 业务背景 Prompt（你可自定义行业知识）。
+    - 输出（结构化 JSON）：
+        
+        ```json
+        {
+          "skill_name": "查询_销售_按地区_产品",
+          "description": "自然语言描述：返回某年某地区各产品销售金额、数量...",
+          "business_meaning": "业务含义：用于月度销售分析，支持过滤省份、产品线...",
+          "tags": ["销售", "地区", "产品", "统计"],
+          "input_schema": { "year": "int", "region": "string", ... },
+          "sql_template": "SELECT ... FROM sales WHERE ...",
+          "output_schema": { ... }
+        }
+        ```
+        
+    - **关键**：只生成文本描述 + 标签 + schema，不生成 embeddings。
+4. Skill 候选生成（LLM 基于上面 JSON 进一步精炼 + 安全扫描，不变）
+5. 人工确认 & 测试（不变）
+6. **Skill 中心管理**：持久化到**关系型表**（PostgreSQL/MySQL 或你的 MongoDB），字段见下方 DDL。支持版本、标签搜索、变更检测。
+
+### 优化后的 Flow 2：智能问数执行流程（检索方式升级）
+
+**Supervisor Node** 的 Skill 检索改为**轻量级 + 精准**方式（无需 VectorStore）：
+
+1. 前端提问（不变）
+2. Spring AI 接收（不变）
+3. **LangGraph4j 编排**：
+    - **Supervisor Node**：LLM 先分析问题 → 生成搜索关键词 + 标签列表（e.g. “销售 地区 2025”）。
+    - **Skill 检索 Tool**（新推荐）：
+        - 方式一（最简单，推荐初期）：JPA / MyBatis + 全文搜索 `WHERE tags @> ARRAY[...]` 或 `to_tsquery`。
+        - 方式二（Spring AI 原生，强烈推荐）：使用 **Tool Search Tool** 模式（Anthropic 最佳实践，已集成到 Spring AI）。Supervisor 只暴露一个“search_skills” Tool，LLM 动态查询 Skill 中心，自动选出 top-3 最匹配的完整 Skill 定义塞进上下文。
+        - 方式三（进阶）：检索 top-10 → 再喂给一个小 LLM reranker（同一 ChatClient）打分排序，只留 top-3。
+    - 后续 ReAct 循环、多 Agent、HITL、后处理（不变）。
+
+**优点**：上下文只塞 3 个 Skill（token 极少），召回 100% 精准，可解释（trace 里能看到“基于标签匹配”），完全匹配你“渐进式提示词压缩”的思路。

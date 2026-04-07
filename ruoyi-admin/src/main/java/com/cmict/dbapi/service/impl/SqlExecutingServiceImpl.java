@@ -37,7 +37,7 @@ import java.util.Map;
 public class SqlExecutingServiceImpl implements ISqlExecutingService {
 
     private Configuration mybatisConfiguration;
-    @Resource
+    @Resource(name = "dbapiCommonMapper")
     private CommonMapper commonMapper;
 
 
