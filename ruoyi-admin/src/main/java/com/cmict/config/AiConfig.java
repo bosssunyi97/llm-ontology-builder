@@ -1,4 +1,4 @@
-package com.cmict.dbapi.agent.config;
+package com.cmict.config;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;

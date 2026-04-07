@@ -1,5 +1,6 @@
 package com.cmict.dbapi.agent.service;
 
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.cmict.dbapi.entity.DataSource;
 import com.cmict.frame.container.exception.ParamErrorException;
@@ -249,7 +250,7 @@ public class DatabaseMetadataTool {
 
         for (TableMeta table : payload.getTables()) {
             String tableKey = buildTableKey(table);
-            sb.append("TABLE ").append(tableKey).append(" (");
+            sb.append("TABLE ").append(tableKey).append("  ").append(table.tableRemark).append("   ").append(" (");
             for (int i = 0; i < table.getColumns().size(); i++) {
                 ColumnMeta c = table.getColumns().get(i);
                 if (i > 0) {
@@ -257,7 +258,10 @@ public class DatabaseMetadataTool {
                 }
                 sb.append(c.getColumnName()).append(" ").append(c.getTypeName());
                 if (!Boolean.TRUE.equals(c.getNullable())) {
-                    sb.append(" NOT NULL");
+                    sb.append(" ").append(" NOT NULL");
+                }
+                if (ObjectUtil.isNotEmpty(c.getRemark())) {
+                    sb.append(" COMMENT: '").append(c.getRemark()).append("'");
                 }
             }
             sb.append(")\n");
