@@ -1,6 +1,6 @@
-package com.cmict.dbapi.agent.controller;
+package com.cmict.agent.controller;
 
-import com.cmict.dbapi.agent.service.DatabaseMetadataTool;
+import com.cmict.agent.service.DatabaseMetadataTool;
 import com.cmict.dbapi.entity.DataSource;
 import com.cmict.dbapi.service.IDataSourceService;
 import com.cmict.frame.core.model.HttpResult;

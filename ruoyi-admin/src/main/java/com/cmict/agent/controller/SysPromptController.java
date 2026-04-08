@@ -1,11 +1,11 @@
-package com.cmict.dbapi.agent.controller;
+package com.cmict.agent.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cmict.dbapi.agent.entity.SysPrompt;
-import com.cmict.dbapi.agent.model.ao.SysPromptParam;
-import com.cmict.dbapi.agent.model.dto.SysPromptAddDTO;
-import com.cmict.dbapi.agent.model.dto.SysPromptUpdateDTO;
-import com.cmict.dbapi.agent.service.ISysPromptService;
+import com.cmict.agent.entity.SysPrompt;
+import com.cmict.agent.model.ao.SysPromptParam;
+import com.cmict.agent.model.dto.SysPromptAddDTO;
+import com.cmict.agent.model.dto.SysPromptUpdateDTO;
+import com.cmict.agent.service.ISysPromptService;
 import com.cmict.frame.core.model.HttpResult;
 import com.cmict.frame.mybatisplus.controller.BaseController;
 import com.cmict.frame.mybatisplus.model.PageParam;

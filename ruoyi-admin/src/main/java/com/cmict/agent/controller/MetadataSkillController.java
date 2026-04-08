@@ -1,10 +1,10 @@
-package com.cmict.dbapi.agent.controller;
+package com.cmict.agent.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.cmict.dbapi.agent.entity.MetadataSkill;
-import com.cmict.dbapi.agent.model.ao.MetadataSkillParam;
-import com.cmict.dbapi.agent.model.dto.MetadataSkillUpdateDTO;
-import com.cmict.dbapi.agent.service.IMetadataSkillService;
+import com.cmict.agent.entity.MetadataSkill;
+import com.cmict.agent.model.ao.MetadataSkillParam;
+import com.cmict.agent.model.dto.MetadataSkillUpdateDTO;
+import com.cmict.agent.service.IMetadataSkillService;
 import com.cmict.frame.core.model.HttpResult;
 import com.cmict.frame.mybatisplus.controller.BaseController;
 import com.cmict.frame.mybatisplus.model.PageParam;

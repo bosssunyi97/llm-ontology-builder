@@ -1,4 +1,4 @@
-package com.cmict.dbapi.agent.model.dto;
+package com.cmict.agent.model.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;

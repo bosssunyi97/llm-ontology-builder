@@ -1,14 +1,14 @@
-package com.cmict.dbapi.agent.service.impl;
+package com.cmict.agent.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cmict.dbapi.agent.entity.MetadataSkill;
-import com.cmict.dbapi.agent.mapper.MetadataSkillMapper;
-import com.cmict.dbapi.agent.model.ao.MetadataSkillParam;
-import com.cmict.dbapi.agent.model.dto.MetadataSkillUpdateDTO;
-import com.cmict.dbapi.agent.service.IMetadataSkillService;
+import com.cmict.agent.entity.MetadataSkill;
+import com.cmict.agent.mapper.MetadataSkillMapper;
+import com.cmict.agent.model.ao.MetadataSkillParam;
+import com.cmict.agent.model.dto.MetadataSkillUpdateDTO;
+import com.cmict.agent.service.IMetadataSkillService;
 import com.cmict.frame.container.exception.ParamErrorException;
 import com.cmict.frame.container.util.AuthInfoUtil;
 import com.cmict.frame.mybatisplus.model.PageParam;

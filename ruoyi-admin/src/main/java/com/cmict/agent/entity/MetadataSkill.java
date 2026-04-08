@@ -1,6 +1,7 @@
-package com.cmict.dbapi.agent.entity;
+package com.cmict.agent.entity;
 
 import cn.hutool.core.date.DatePattern;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.activerecord.Model;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,29 +16,35 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 系统提示词 实体类
+ * 元数据技能 实体类
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @NoArgsConstructor(force = true)
 @AllArgsConstructor
 @Accessors(chain = true)
-@com.baomidou.mybatisplus.annotation.TableName("t_sys_prompt")
-public class SysPrompt extends Model<SysPrompt> {
+@TableName("t_metadata_skill")
+public class MetadataSkill extends Model<MetadataSkill> {
 
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "主键ID")
     private Long id;
 
-    @Schema(description = "提示词编码（唯一）")
-    private String promptCode;
+    @Schema(description = "技能编码（唯一）")
+    private String skillCode;
 
-    @Schema(description = "提示词名称")
-    private String promptName;
+    @Schema(description = "技能名称")
+    private String skillName;
 
-    @Schema(description = "提示词内容")
-    private String promptContent;
+    @Schema(description = "数据源ID")
+    private String dsId;
+
+    @Schema(description = "数据源名称")
+    private String dsName;
+
+    @Schema(description = "技能内容")
+    private String skillContent;
 
     @Schema(description = "创建者")
     private String createBy;

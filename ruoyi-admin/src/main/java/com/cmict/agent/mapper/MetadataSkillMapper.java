@@ -1,7 +1,7 @@
-package com.cmict.dbapi.agent.mapper;
+package com.cmict.agent.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cmict.dbapi.agent.entity.MetadataSkill;
+import com.cmict.agent.entity.MetadataSkill;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;

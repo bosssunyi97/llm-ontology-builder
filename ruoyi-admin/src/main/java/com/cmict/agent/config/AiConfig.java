@@ -1,4 +1,4 @@
-package com.cmict.config;
+package com.cmict.agent.config;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;

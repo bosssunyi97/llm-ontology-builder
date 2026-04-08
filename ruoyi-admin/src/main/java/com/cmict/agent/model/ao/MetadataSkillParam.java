@@ -1,4 +1,4 @@
-package com.cmict.dbapi.agent.model.ao;
+package com.cmict.agent.model.ao;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;

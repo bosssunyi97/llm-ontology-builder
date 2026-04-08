@@ -1,15 +1,15 @@
-package com.cmict.dbapi.agent.service.impl;
+package com.cmict.agent.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cmict.dbapi.agent.entity.SysPrompt;
-import com.cmict.dbapi.agent.mapper.SysPromptMapper;
-import com.cmict.dbapi.agent.model.ao.SysPromptParam;
-import com.cmict.dbapi.agent.model.dto.SysPromptAddDTO;
-import com.cmict.dbapi.agent.model.dto.SysPromptUpdateDTO;
-import com.cmict.dbapi.agent.service.ISysPromptService;
+import com.cmict.agent.entity.SysPrompt;
+import com.cmict.agent.mapper.SysPromptMapper;
+import com.cmict.agent.model.ao.SysPromptParam;
+import com.cmict.agent.model.dto.SysPromptAddDTO;
+import com.cmict.agent.model.dto.SysPromptUpdateDTO;
+import com.cmict.agent.service.ISysPromptService;
 import com.cmict.frame.container.exception.ParamErrorException;
 import com.cmict.frame.container.util.AuthInfoUtil;
 import com.cmict.frame.mybatisplus.model.PageParam;

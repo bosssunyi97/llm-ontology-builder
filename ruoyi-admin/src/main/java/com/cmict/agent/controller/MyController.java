@@ -1,4 +1,4 @@
-package com.cmict.dbapi.agent.controller;
+package com.cmict.agent.controller;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.web.bind.annotation.GetMapping;

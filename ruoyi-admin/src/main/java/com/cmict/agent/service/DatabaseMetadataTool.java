@@ -1,4 +1,4 @@
-package com.cmict.dbapi.agent.service;
+package com.cmict.agent.service;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -105,8 +105,23 @@ public class DatabaseMetadataTool {
     }
 
     private List<TableMeta> extractTables(DatabaseMetaData metaData, String catalog) throws Exception {
+        String dbProduct = "";
+        try {
+            dbProduct = metaData.getDatabaseProductName().toLowerCase();
+        } catch (Exception ignored) {
+        }
+
+        // DM8：catalog 为 null，schema 为当前用户名（大写），需要用 schema 过滤，否则会抽出全部系统 schema 的表
+        // MySQL：catalog = 当前库名，schema = null
+        String schemaPattern = null;
+        String catalogPattern = catalog;
+        if (dbProduct.contains("dm") || dbProduct.contains("达梦")) {
+            schemaPattern = metaData.getUserName() != null ? metaData.getUserName().toUpperCase() : null;
+            catalogPattern = null;
+        }
+
         List<TableMeta> tables = new ArrayList<>();
-        try (ResultSet rs = metaData.getTables(catalog, null, "%", new String[]{"TABLE", "VIEW"})) {
+        try (ResultSet rs = metaData.getTables(catalogPattern, schemaPattern, "%", new String[]{"TABLE", "VIEW"})) {
             while (rs.next()) {
                 String tableCatalog = rs.getString("TABLE_CAT");
                 String tableSchema = rs.getString("TABLE_SCHEM");
@@ -182,13 +197,13 @@ public class DatabaseMetadataTool {
         Map<String, List<Map<String, Object>>> samples = new LinkedHashMap<>();
         String dbProduct = "";
         try {
-            dbProduct = connection.getMetaData().getDatabaseProductName();
+            dbProduct = connection.getMetaData().getDatabaseProductName().toLowerCase();
         } catch (Exception ignored) {
         }
 
         for (TableMeta table : tables) {
             String tableKey = buildTableKey(table);
-            String tableRef = buildTableReference(table);
+            String tableRef = buildTableReference(table, dbProduct);
             String sql = buildSampleSql(dbProduct, tableRef, sampleRows);
 
             try (Statement st = connection.createStatement();
@@ -214,12 +229,25 @@ public class DatabaseMetadataTool {
     }
 
     private String buildTableKey(TableMeta table) {
+        // MySQL 的 schema 等于 catalog（库名），没有独立 schema 概念，key 直接用表名即可
+        // DM8 的 schema 为用户名，需要带上
         return StrUtil.isNotBlank(table.getSchema())
                 ? table.getSchema() + "." + table.getTableName()
                 : table.getTableName();
     }
 
-    private String buildTableReference(TableMeta table) {
+    /**
+     * 构建 SQL 中的表引用：
+     * - MySQL  使用反引号：`tableName` 或 `catalog`.`tableName`
+     * - DM8    使用双引号："SCHEMA"."TABLE"
+     */
+    private String buildTableReference(TableMeta table, String dbProduct) {
+        boolean isMysql = dbProduct.contains("mysql");
+        if (isMysql) {
+            // MySQL 无 schema（schema == catalog），直接引用表名
+            return "`" + table.getTableName() + "`";
+        }
+        // DM8 / 其他：双引号，带 schema
         if (StrUtil.isNotBlank(table.getSchema())) {
             return "\"" + table.getSchema() + "\".\"" + table.getTableName() + "\"";
         }
@@ -227,13 +255,7 @@ public class DatabaseMetadataTool {
     }
 
     private String buildSampleSql(String dbProduct, String tableRef, int rows) {
-        String p = StrUtil.blankToDefault(dbProduct, "").toLowerCase();
-        if (p.contains("oracle")) {
-            return "SELECT * FROM " + tableRef + " WHERE ROWNUM <= " + rows;
-        }
-        if (p.contains("sql server")) {
-            return "SELECT TOP " + rows + " * FROM " + tableRef;
-        }
+        // MySQL 和 DM8 都支持 LIMIT 语法
         return "SELECT * FROM " + tableRef + " LIMIT " + rows;
     }
 
