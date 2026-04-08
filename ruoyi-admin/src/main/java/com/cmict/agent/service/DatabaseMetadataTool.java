@@ -159,7 +159,7 @@ public class DatabaseMetadataTool {
                         if (ObjectUtil.isNotEmpty(tableResult.getResult())) {
                             JSONObject jsonObject = JSONUtil.parseObj(tableResult.getResult());
                             if (ObjectUtil.isNotEmpty(jsonObject.get("description"))) {
-                                metadataSkill.setSkillDesc(jsonObject.get("description").toString());
+                                metadataSkill.setDescription(jsonObject.get("description").toString());
                             }
                         }
                         metadataSkill.setUpdateTime(new Date());

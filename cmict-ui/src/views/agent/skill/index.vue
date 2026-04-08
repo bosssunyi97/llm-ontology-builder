@@ -57,7 +57,7 @@
         <el-table-column type="index" label="序号" width="60" />
         <el-table-column label="技能编码" prop="skillCode" width="200" :show-overflow-tooltip="true" />
         <el-table-column label="技能名称" prop="skillName" width="220" :show-overflow-tooltip="true" />
-        <el-table-column label="技能描述" prop="skillDesc" width="220" :show-overflow-tooltip="true" />
+        <el-table-column label="技能描述" prop="description" width="220" :show-overflow-tooltip="true" />
         <el-table-column label="数据源名称" prop="dsName" width="160" :show-overflow-tooltip="true" />
         <el-table-column label="技能内容" prop="skillContent" :show-overflow-tooltip="true" />
 <!--        <el-table-column label="创建者" prop="createBy" width="120" />-->
@@ -109,7 +109,7 @@
       <el-descriptions :column="2" border size="small" v-if="detailData">
         <el-descriptions-item label="技能编码">{{ detailData.skillCode }}</el-descriptions-item>
         <el-descriptions-item label="技能名称">{{ detailData.skillName }}</el-descriptions-item>
-        <el-descriptions-item label="技能描述"  :span="1">{{ detailData.skillDesc }}</el-descriptions-item>
+        <el-descriptions-item label="技能描述"  :span="1">{{ detailData.description }}</el-descriptions-item>
         <el-descriptions-item label="数据源名称">{{ detailData.dsName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="数据源ID">{{ detailData.dsId || '-' }}</el-descriptions-item>
 <!--        <el-descriptions-item label="创建时间">{{ detailData.createTime }}</el-descriptions-item>-->

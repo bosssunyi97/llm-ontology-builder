@@ -170,11 +170,26 @@
             <artifactId>langgraph4j-spring-ai</artifactId>
         </dependency>
 
-        <!-- 可选：如果需要 AgentExecutor 等高级封装，可额外加（目前先不加） -->
-        <!-- <dependency>
+        <!-- 如果需要 AgentExecutor 等高级封装，可额外加（目前先不加） -->
+        <dependency>
             <groupId>org.bsc.langgraph4j</groupId>
             <artifactId>langgraph4j-springai-agentexecutor</artifactId>
-        </dependency> -->
+        </dependency>
+
+        <!-- 核心库（通常 BOM 已经管理） -->
+        <dependency>
+            <groupId>org.bsc.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
+        </dependency>
+
+
+        <!--        使用 langgraph4j-spring-ai + langgraph4j-springai-agentexecutor 可以实现以下能力：-->
+
+<!--        ReAct 循环：LLM 反复执行 “Think → Act (调用 Tool) → Observe → Correct”。-->
+<!--        Tool 调用：你可以把 searchSkills（检索 Skill）和 executeQuery（安全执行 SQL）注册为 Tool。-->
+<!--        动态 SQL 生成：LLM 根据用户问题 + Skill 中的完整字段信息，动态生成 SELECT SQL（支持联表、任意统计维度）。-->
+<!--        自我纠错：如果 SQL 执行失败或结果不符合预期，Agent 可以再次思考并修正。-->
+<!--        多表联查：Supervisor 或 Agent 可以多次调用 searchSkills 获取多个表后再生成 JOIN SQL。-->
 
 
     </dependencies>

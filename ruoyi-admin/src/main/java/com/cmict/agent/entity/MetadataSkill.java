@@ -1,6 +1,7 @@
 package com.cmict.agent.entity;
 
 import cn.hutool.core.date.DatePattern;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.activerecord.Model;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -38,7 +39,8 @@ public class MetadataSkill extends Model<MetadataSkill> {
     private String skillName;
 
     @Schema(description = "技能描述")
-    private String skillDesc;
+    @TableField("skill_desc")
+    private String description;
 
     @Schema(description = "数据源ID")
     private String dsId;
