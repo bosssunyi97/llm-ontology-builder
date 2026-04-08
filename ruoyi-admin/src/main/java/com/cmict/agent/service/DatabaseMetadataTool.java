@@ -407,7 +407,6 @@ public class DatabaseMetadataTool {
      * 构造给大模型的原始输入文本（DDL-like + sample JSON）。
      */
     private List<TableMeta> buildPromptMaterial(LlmMetadataPayload payload) {
-        StringBuilder sb = new StringBuilder();
 //        sb.append("[DB] ").append(payload.getDbProduct())
 //                .append(" ").append(payload.getDbVersion()).append("\n");
 //        sb.append("[DATASOURCE] ").append(payload.getDatasourceName())
@@ -416,6 +415,7 @@ public class DatabaseMetadataTool {
 
         List<TableMeta> tables = payload.getTables();
         for (TableMeta table : tables) {
+            StringBuilder sb = new StringBuilder();
             String tableKey = buildTableKey(table);
             sb.append("TABLE ").append(tableKey).append("  ").append(table.tableRemark).append("   ").append(" (");
             for (int i = 0; i < table.getColumns().size(); i++) {
