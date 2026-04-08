@@ -158,6 +158,16 @@
     >
       <div class="ai-drawer-wrap">
         <div class="ai-drawer-title">元数据 AI 抽取（{{ aiCurrentDsName || '-' }}）</div>
+        <div class="ai-status-row">
+          <span class="ai-status-dot" :class="{ running: aiLoading }" />
+          <span class="ai-status-text">{{ aiLoading ? '实时分析中' : '已停止' }}</span>
+        </div>
+        <el-progress
+          :percentage="aiProgressPercent"
+          :status="aiLoading ? undefined : (aiProgressPercent >= 100 ? 'success' : undefined)"
+          :stroke-width="10"
+          style="margin: 10px 0 12px"
+        />
 
         <el-alert
           v-if="aiSummary"
@@ -169,17 +179,20 @@
 
         <div class="ai-log-block">
           <div class="ai-section-title">过程日志</div>
-          <el-timeline>
-            <el-timeline-item
-              v-for="(item, idx) in aiLogs"
-              :key="idx"
-              :type="item.type === 'error' ? 'danger' : (item.type === 'success' ? 'success' : 'primary')"
-              size="small"
-            >
-              {{ item.message }}
-            </el-timeline-item>
-          </el-timeline>
-          <div v-if="aiLoading" class="ai-loading">处理中，请稍候...</div>
+          <div ref="aiLogList" class="ai-log-stream">
+            <transition-group name="ai-log-fade" tag="div">
+              <div
+                v-for="(item, idx) in aiLogs"
+                :key="`log_${idx}_${item.message || ''}`"
+                class="ai-log-item"
+                :class="`is-${item.type || 'info'}`"
+              >
+                <i :class="item.type === 'error' ? 'el-icon-circle-close' : (item.type === 'success' ? 'el-icon-success' : 'el-icon-info')" />
+                <span>{{ item.message }}</span>
+              </div>
+            </transition-group>
+          </div>
+          <div v-if="aiLoading" class="ai-loading">处理中，请稍候<span class="ai-loading-dots"><i>.</i><i>.</i><i>.</i></span></div>
         </div>
 
         <div class="ai-log-block" style="margin-top: 16px;">
@@ -270,6 +283,20 @@ export default {
     }
 
     this.handleSearch();
+  },
+  computed: {
+    aiProgressPercent() {
+      const total = this.aiSummary && this.aiSummary.totalTables ? Number(this.aiSummary.totalTables) : 0;
+      if (!total) {
+        return this.aiLoading ? 5 : 0;
+      }
+      const done = Number((this.aiSummary.successTables || 0) + (this.aiSummary.failedTables || 0));
+      const percent = Math.floor((done / total) * 100);
+      if (this.aiLoading && percent < 95) {
+        return Math.max(percent, 8);
+      }
+      return Math.min(percent, 100);
+    }
   },
   methods: {
     getRowKey(row) {
@@ -485,6 +512,7 @@ export default {
           type: "error",
           message: e && e.message ? e.message : "元数据AI抽取失败"
         });
+        this.scrollAiLogBottom();
       } finally {
         this.aiLoading = false;
       }
@@ -520,6 +548,7 @@ export default {
     applySseEvent(eventName, payload) {
       if (eventName === "log") {
         this.aiLogs.push(payload || { type: "info", message: "" });
+        this.scrollAiLogBottom();
         return;
       }
 
@@ -529,6 +558,7 @@ export default {
         this.aiActivePanels = this.aiTableResults.map((_, idx) => String(idx));
         const idx = this.aiTableResults.length - 1;
         this.$set(this.aiThinkingPanels, idx, item.thinking ? ["thinking"] : []);
+        this.scrollAiLogBottom();
         return;
       }
 
@@ -544,12 +574,23 @@ export default {
       if (eventName === "error") {
         const message = payload && payload.message ? payload.message : "处理失败";
         this.aiLogs.push({ type: "error", message });
+        this.scrollAiLogBottom();
         return;
       }
 
       if (eventName === "done") {
         this.aiLogs.push({ type: "success", message: "已完成。" });
+        this.scrollAiLogBottom();
       }
+    },
+
+    scrollAiLogBottom() {
+      this.$nextTick(() => {
+        const el = this.$refs.aiLogList;
+        if (el) {
+          el.scrollTop = el.scrollHeight;
+        }
+      });
     },
 
     // 连通测试（按数据源 id）
@@ -644,5 +685,103 @@ export default {
 .ai-error-msg {
   color: #f56c6c;
   margin-top: 8px;
+}
+
+.ai-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c0c4cc;
+}
+
+.ai-status-dot.running {
+  background: #67c23a;
+  animation: aiPulse 1.2s infinite;
+}
+
+.ai-status-text {
+  font-size: 12px;
+  color: #606266;
+}
+
+.ai-log-stream {
+  max-height: 240px;
+  overflow-y: auto;
+  background: #f8fafc;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.ai-log-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px 8px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.ai-log-item i {
+  margin-top: 2px;
+}
+
+.ai-log-item.is-info {
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.ai-log-item.is-success {
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.ai-log-item.is-error {
+  background: #fef0f0;
+  color: #f56c6c;
+}
+
+.ai-loading-dots i {
+  display: inline-block;
+  font-style: normal;
+  animation: aiDots 1.2s infinite;
+  margin-left: 1px;
+}
+
+.ai-loading-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.ai-loading-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.ai-log-fade-enter-active,
+.ai-log-fade-leave-active {
+  transition: all 0.25s ease;
+}
+
+.ai-log-fade-enter,
+.ai-log-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+@keyframes aiPulse {
+  0% { box-shadow: 0 0 0 0 rgba(103, 194, 58, 0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(103, 194, 58, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(103, 194, 58, 0); }
+}
+
+@keyframes aiDots {
+  0%, 80%, 100% { opacity: 0.2; }
+  40% { opacity: 1; }
 }
 </style>
