@@ -84,7 +84,7 @@
             label="创建时间"
             show-overflow-tooltip
           />
-          <el-table-column fixed="right" label="操作" width="220">
+          <el-table-column fixed="right" label="操作" width="320">
             <template slot-scope="scope">
               <el-button
                 type="text"
@@ -106,6 +106,13 @@
                 @click="handleTest(scope.row)"
               >
                 连通测试
+              </el-button>
+              <el-button
+                type="text"
+                size="mini"
+                @click="handleExtractMetadata(scope.row)"
+              >
+                元数据AI抽取
               </el-button>
               <el-button
                 type="text"
@@ -141,6 +148,74 @@
       :isDetail="isDetail"
       @success="handleSuccess"
     />
+
+    <el-drawer
+      :visible.sync="aiDrawerVisible"
+      :with-header="false"
+      direction="rtl"
+      size="33%"
+      append-to-body
+    >
+      <div class="ai-drawer-wrap">
+        <div class="ai-drawer-title">元数据 AI 抽取（{{ aiCurrentDsName || '-' }}）</div>
+
+        <el-alert
+          v-if="aiSummary"
+          :title="`共 ${aiSummary.totalTables || 0} 张表，成功 ${aiSummary.successTables || 0}，失败 ${aiSummary.failedTables || 0}`"
+          type="success"
+          :closable="false"
+          style="margin-bottom: 12px"
+        />
+
+        <div class="ai-log-block">
+          <div class="ai-section-title">过程日志</div>
+          <el-timeline>
+            <el-timeline-item
+              v-for="(item, idx) in aiLogs"
+              :key="idx"
+              :type="item.type === 'error' ? 'danger' : (item.type === 'success' ? 'success' : 'primary')"
+              size="small"
+            >
+              {{ item.message }}
+            </el-timeline-item>
+          </el-timeline>
+          <div v-if="aiLoading" class="ai-loading">处理中，请稍候...</div>
+        </div>
+
+        <div class="ai-log-block" style="margin-top: 16px;">
+          <div class="ai-section-title">表级分析结果</div>
+          <el-collapse v-model="aiActivePanels">
+            <el-collapse-item
+              v-for="(item, idx) in aiTableResults"
+              :key="item.tableName + '_' + idx"
+              :name="String(idx)"
+            >
+              <template slot="title">
+                <span>{{ item.tableRemark || item.tableName }}</span>
+                <el-tag v-if="item.success" type="success" size="mini" style="margin-left: 8px;">成功</el-tag>
+                <el-tag v-else type="danger" size="mini" style="margin-left: 8px;">失败</el-tag>
+              </template>
+
+              <div v-if="item.thinking">
+                <el-collapse v-model="aiThinkingPanels[idx]">
+                  <el-collapse-item name="thinking">
+                    <template slot="title">大模型思考（可折叠）</template>
+                    <pre class="ai-pre">{{ item.thinking }}</pre>
+                  </el-collapse-item>
+                </el-collapse>
+              </div>
+
+              <div v-if="item.result">
+                <div class="ai-sub-title">LLM结果</div>
+                <pre class="ai-pre">{{ item.result }}</pre>
+              </div>
+
+              <div v-if="item.errorMessage" class="ai-error-msg">{{ item.errorMessage }}</div>
+            </el-collapse-item>
+          </el-collapse>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
@@ -153,6 +228,7 @@ import {
   deleteDataSourceApi,
   connectivityTest
 } from "./api";
+import { getToken } from "@/utils/auth";
 
 export default {
   name: "DataSource",
@@ -172,7 +248,16 @@ export default {
       dialogVisible: false,
       editData: null,
       isEdit: false,
-      isDetail: false
+      isDetail: false,
+
+      aiDrawerVisible: false,
+      aiLoading: false,
+      aiCurrentDsName: "",
+      aiLogs: [],
+      aiSummary: null,
+      aiTableResults: [],
+      aiActivePanels: [],
+      aiThinkingPanels: {}
     };
   },
   created() {
@@ -342,6 +427,131 @@ export default {
       }
     },
 
+    // 元数据 AI 抽取（按数据源 id，SSE流式）
+    async handleExtractMetadata(row) {
+      this.aiDrawerVisible = true;
+      this.aiLoading = true;
+      this.aiCurrentDsName = row.dsName || "";
+      this.aiLogs = [
+        { type: "info", message: "已发起抽取任务，正在连接数据源..." }
+      ];
+      this.aiSummary = null;
+      this.aiTableResults = [];
+      this.aiActivePanels = [];
+      this.aiThinkingPanels = {};
+
+      const url = `${process.env.VUE_APP_BASE_API}/agent/datasource/metadata/extract/stream`;
+      const token = getToken();
+
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            dsId: String(row.id),
+            sampleRows: 5
+          })
+        });
+
+        if (!resp.ok || !resp.body) {
+          throw new Error(`请求失败：${resp.status}`);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop() || "";
+
+          blocks.forEach(block => {
+            this.handleSseBlock(block);
+          });
+        }
+
+        this.$message.success("元数据AI抽取完成");
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error("元数据AI抽取失败", e);
+        this.aiLogs.push({
+          type: "error",
+          message: e && e.message ? e.message : "元数据AI抽取失败"
+        });
+      } finally {
+        this.aiLoading = false;
+      }
+    },
+
+    handleSseBlock(block) {
+      if (!block) return;
+      const lines = block.split("\n");
+      let eventName = "message";
+      const dataLines = [];
+
+      lines.forEach(line => {
+        if (line.startsWith("event:")) {
+          eventName = line.replace("event:", "").trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.replace("data:", "").trim());
+        }
+      });
+
+      const dataText = dataLines.join("\n");
+      let payload = dataText;
+      if (dataText) {
+        try {
+          payload = JSON.parse(dataText);
+        } catch (e) {
+          payload = dataText;
+        }
+      }
+
+      this.applySseEvent(eventName, payload);
+    },
+
+    applySseEvent(eventName, payload) {
+      if (eventName === "log") {
+        this.aiLogs.push(payload || { type: "info", message: "" });
+        return;
+      }
+
+      if (eventName === "table_result") {
+        const item = payload || {};
+        this.aiTableResults.push(item);
+        this.aiActivePanels = this.aiTableResults.map((_, idx) => String(idx));
+        const idx = this.aiTableResults.length - 1;
+        this.$set(this.aiThinkingPanels, idx, item.thinking ? ["thinking"] : []);
+        return;
+      }
+
+      if (eventName === "summary") {
+        this.aiSummary = {
+          totalTables: payload.totalTables || 0,
+          successTables: payload.successTables || 0,
+          failedTables: payload.failedTables || 0
+        };
+        return;
+      }
+
+      if (eventName === "error") {
+        const message = payload && payload.message ? payload.message : "处理失败";
+        this.aiLogs.push({ type: "error", message });
+        return;
+      }
+
+      if (eventName === "done") {
+        this.aiLogs.push({ type: "success", message: "已完成。" });
+      }
+    },
+
     // 连通测试（按数据源 id）
     async handleTest(row) {
       try {
@@ -389,5 +599,50 @@ export default {
 .label {
   white-space: nowrap;
   margin-right: 8px;
+}
+
+.ai-drawer-wrap {
+  padding: 16px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.ai-drawer-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.ai-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.ai-sub-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 8px 0;
+}
+
+.ai-pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: #f5f7fa;
+  border-radius: 4px;
+  padding: 10px;
+  margin: 0;
+  line-height: 1.6;
+  font-size: 12px;
+}
+
+.ai-loading {
+  color: #909399;
+  font-size: 12px;
+}
+
+.ai-error-msg {
+  color: #f56c6c;
+  margin-top: 8px;
 }
 </style>
