@@ -205,8 +205,9 @@
             >
               <template slot="title">
                 <span>{{ item.tableRemark || item.tableName }}</span>
-                <el-tag v-if="item.success" type="success" size="mini" style="margin-left: 8px;">成功</el-tag>
-                <el-tag v-else type="danger" size="mini" style="margin-left: 8px;">失败</el-tag>
+                <el-tag v-if="item.success === true" type="success" size="mini" style="margin-left: 8px;">成功</el-tag>
+                <el-tag v-else-if="item.success === false" type="danger" size="mini" style="margin-left: 8px;">失败</el-tag>
+                <el-tag v-else type="info" size="mini" style="margin-left: 8px;">分析中</el-tag>
               </template>
 
               <div v-if="item.thinking">
@@ -270,7 +271,8 @@ export default {
       aiSummary: null,
       aiTableResults: [],
       aiActivePanels: [],
-      aiThinkingPanels: {}
+      aiThinkingPanels: {},
+      aiTableIndexMap: {}
     };
   },
   created() {
@@ -466,6 +468,7 @@ export default {
       this.aiTableResults = [];
       this.aiActivePanels = [];
       this.aiThinkingPanels = {};
+      this.aiTableIndexMap = {};
 
       const url = `${process.env.VUE_APP_BASE_API}/agent/datasource/metadata/extract/stream`;
       const token = getToken();
@@ -552,13 +555,32 @@ export default {
         return;
       }
 
+      if (eventName === "table_start") {
+        this.ensureTableResultItem(payload || {});
+        return;
+      }
+
+      if (eventName === "table_chunk") {
+        const item = payload || {};
+        const idx = this.ensureTableResultItem(item);
+        const split = this.splitThinkingForStreaming(item.chunk, item.thinking, item.result);
+        this.$set(this.aiTableResults[idx], "thinking", split.thinking || "");
+        this.$set(this.aiTableResults[idx], "result", split.result || "");
+        this.$set(this.aiTableResults[idx], "success", null);
+        this.$set(this.aiThinkingPanels, idx, split.thinking ? ["thinking"] : []);
+        return;
+      }
+
       if (eventName === "table_result") {
         const item = payload || {};
-        this.aiTableResults.push(item);
-        this.aiActivePanels = this.aiTableResults.map((_, idx) => String(idx));
-        const idx = this.aiTableResults.length - 1;
+        const idx = this.ensureTableResultItem(item);
+        this.$set(this.aiTableResults, idx, {
+          ...this.aiTableResults[idx],
+          ...item,
+          thinking: item.thinking || "",
+          result: item.result || ""
+        });
         this.$set(this.aiThinkingPanels, idx, item.thinking ? ["thinking"] : []);
-        this.scrollAiLogBottom();
         return;
       }
 
@@ -582,6 +604,69 @@ export default {
         this.aiLogs.push({ type: "success", message: "已完成。" });
         this.scrollAiLogBottom();
       }
+    },
+
+    ensureTableResultItem(item) {
+      const tableName = item && item.tableName ? item.tableName : "";
+      let idx = tableName && this.aiTableIndexMap[tableName] !== undefined
+        ? this.aiTableIndexMap[tableName]
+        : -1;
+
+      if (idx === -1) {
+        idx = this.aiTableResults.length;
+        this.aiTableResults.push({
+          tableName: tableName || `table_${idx}`,
+          tableRemark: (item && item.tableRemark) || "",
+          thinking: "",
+          result: "",
+          success: null,
+          errorMessage: ""
+        });
+        if (tableName) {
+          this.$set(this.aiTableIndexMap, tableName, idx);
+        }
+      }
+
+      this.aiActivePanels = this.aiTableResults.map((_, panelIdx) => String(panelIdx));
+      return idx;
+    },
+
+    splitThinkingForStreaming(chunk, thinking, result) {
+      if (typeof thinking === "string" || typeof result === "string") {
+        return {
+          thinking: typeof thinking === "string" ? thinking : "",
+          result: typeof result === "string" ? result : ""
+        };
+      }
+
+      const text = (chunk || "").trim();
+      if (!text) {
+        return { thinking: "", result: "" };
+      }
+
+      if (text.startsWith("<think>")) {
+        const endIdx = text.indexOf("</think>");
+        if (endIdx >= 0) {
+          return {
+            thinking: text.substring("<think>".length, endIdx).trim(),
+            result: text.substring(endIdx + "</think>".length).trim()
+          };
+        }
+        return { thinking: text.substring("<think>".length).trim(), result: "" };
+      }
+
+      if (text.startsWith("<thinking>")) {
+        const endIdx = text.indexOf("</thinking>");
+        if (endIdx >= 0) {
+          return {
+            thinking: text.substring("<thinking>".length, endIdx).trim(),
+            result: text.substring(endIdx + "</thinking>".length).trim()
+          };
+        }
+        return { thinking: text.substring("<thinking>".length).trim(), result: "" };
+      }
+
+      return { thinking: "", result: text };
     },
 
     scrollAiLogBottom() {

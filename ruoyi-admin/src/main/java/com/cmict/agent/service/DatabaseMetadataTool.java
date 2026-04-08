@@ -2,6 +2,8 @@ package com.cmict.agent.service;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cmict.agent.entity.MetadataSkill;
 import com.cmict.agent.entity.SysPrompt;
@@ -25,10 +27,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -135,10 +134,12 @@ public class DatabaseMetadataTool {
                     tableResult.setTableRemark(tableMeta.getTableRemark());
 
                     try {
-                        String rawContent = this.chatClient.prompt(sysPrompt.getPromptContent())
-                                .user(tableMeta.getPromptMaterial())
-                                .call()
-                                .content();
+                        String rawContent = analyzeTableWithStream(
+                                sysPrompt.getPromptContent(),
+                                tableMeta,
+                                tableResult,
+                                eventConsumer
+                        );
 
                         ThinkingSplit thinkingSplit = splitThinking(rawContent);
                         tableResult.setThinking(thinkingSplit.getThinking());
@@ -151,10 +152,17 @@ public class DatabaseMetadataTool {
 
                         MetadataSkill metadataSkill = new MetadataSkill();
                         metadataSkill.setSkillCode(tableMeta.getTableName());
-                        metadataSkill.setSkillName("数据库元数据抽取 " + tableDisplayName);
+                        metadataSkill.setSkillName("数据库表 " + tableDisplayName);
                         metadataSkill.setDsId(dataSource.getId());
                         metadataSkill.setDsName(dataSource.getDsName());
                         metadataSkill.setSkillContent(tableResult.getResult());
+                        if (ObjectUtil.isNotEmpty(tableResult.getResult())) {
+                            JSONObject jsonObject = JSONUtil.parseObj(tableResult.getResult());
+                            if (ObjectUtil.isNotEmpty(jsonObject.get("description"))) {
+                                metadataSkill.setSkillDesc(jsonObject.get("description").toString());
+                            }
+                        }
+                        metadataSkill.setUpdateTime(new Date());
                         metadataSkillMapper.insert(metadataSkill);
 
                         tableResult.setSuccess(true);
@@ -192,6 +200,75 @@ public class DatabaseMetadataTool {
         if (eventConsumer != null) {
             eventConsumer.accept("log", logItem);
         }
+    }
+
+    private String analyzeTableWithStream(String systemPrompt,
+                                          TableMeta tableMeta,
+                                          TableAnalyzeResult tableResult,
+                                          BiConsumer<String, Object> eventConsumer) {
+        if (eventConsumer == null) {
+            return this.chatClient.prompt(systemPrompt)
+                    .user(tableMeta.getPromptMaterial())
+                    .call()
+                    .content();
+        }
+
+        StringBuilder rawBuilder = new StringBuilder();
+        this.chatClient.prompt(systemPrompt)
+                .user(tableMeta.getPromptMaterial())
+                .stream()
+                .content()
+                .doOnNext(chunk -> {
+                    if (StrUtil.isBlank(chunk)) {
+                        return;
+                    }
+                    rawBuilder.append(chunk);
+                    ThinkingSplit split = splitThinkingForStreaming(rawBuilder.toString());
+                    tableResult.setThinking(split.getThinking());
+                    tableResult.setResult(split.getResult());
+
+                    Map<String, Object> tableChunk = new LinkedHashMap<>();
+                    tableChunk.put("tableName", tableMeta.getTableName());
+                    tableChunk.put("tableRemark", tableMeta.getTableRemark());
+                    tableChunk.put("chunk", chunk);
+                    tableChunk.put("thinking", split.getThinking());
+                    tableChunk.put("result", split.getResult());
+                    eventConsumer.accept("table_chunk", tableChunk);
+                })
+                .blockLast();
+
+        return rawBuilder.toString();
+    }
+
+    private ThinkingSplit splitThinkingForStreaming(String rawContent) {
+        if (StrUtil.isBlank(rawContent)) {
+            return new ThinkingSplit("", "");
+        }
+        String content = rawContent.trim();
+
+        if (content.startsWith("<think>")) {
+            int endIdx = content.indexOf("</think>");
+            if (endIdx >= 0) {
+                return new ThinkingSplit(
+                        content.substring("<think>".length(), endIdx).trim(),
+                        content.substring(endIdx + "</think>".length()).trim()
+                );
+            }
+            return new ThinkingSplit(content.substring("<think>".length()).trim(), "");
+        }
+
+        if (content.startsWith("<thinking>")) {
+            int endIdx = content.indexOf("</thinking>");
+            if (endIdx >= 0) {
+                return new ThinkingSplit(
+                        content.substring("<thinking>".length(), endIdx).trim(),
+                        content.substring(endIdx + "</thinking>".length()).trim()
+                );
+            }
+            return new ThinkingSplit(content.substring("<thinking>".length()).trim(), "");
+        }
+
+        return new ThinkingSplit("", content);
     }
 
     private void validateDataSource(DataSource dataSource) {
