@@ -10,11 +10,9 @@ import com.cmict.agent.service.IMetadataSkillService;
 import com.cmict.dbapi.entity.DataSource;
 import com.cmict.dbapi.service.IDataSourceService;
 import com.cmict.frame.container.exception.ParamErrorException;
-import com.cmict.frame.core.model.HttpResult;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.springframework.http.MediaType;
@@ -24,14 +22,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 
 /**
  * @Description: 智能问数核心逻辑
  * @Author: sunyi
  * @Date: 2026/4/9
- * */
+ */
 @RestController
 @RequestMapping("/ai/ask")
 public class AgentDataQueryController {
@@ -47,6 +49,36 @@ public class AgentDataQueryController {
     @Operation(summary = "智能问数api")
     @PostMapping(value = "/data/string")
     public QueryState extractMetadataStream(@Valid @RequestBody AiAskDataReq req) {
+        DataSource dataSource = validateDataSourceAndSkills(req);
+        return queryDataGraphBuilder.run(req.getQuery(), dataSource);
+    }
+
+    @Operation(summary = "智能问数api（流式）")
+    @PostMapping(value = "/data/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter askDataStream(@Valid @RequestBody AiAskDataReq req) {
+        SseEmitter emitter = new SseEmitter(0L);
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                DataSource dataSource = validateDataSourceAndSkills(req);
+                QueryState finalState = queryDataGraphBuilder.runStream(req.getQuery(), dataSource,
+                        (eventName, payload) -> sendEventQuietly(emitter, eventName, payload));
+
+                sendEventQuietly(emitter, "result", finalState);
+                sendEventQuietly(emitter, "done", "已完成");
+                emitter.complete();
+            } catch (Exception e) {
+                Map<String, Object> error = new LinkedHashMap<>();
+                error.put("message", e.getMessage());
+                sendEventQuietly(emitter, "error", error);
+                emitter.complete();
+            }
+        });
+
+        return emitter;
+    }
+
+    private DataSource validateDataSourceAndSkills(AiAskDataReq req) {
         DataSource dataSource = dataSourceService.getById(req.getDsId());
         if (ObjectUtil.isEmpty(dataSource)) {
             throw new ParamErrorException("请正确选择数据源");
@@ -55,15 +87,20 @@ public class AgentDataQueryController {
             throw new ParamErrorException("请为该数据源正确选择数据库类型，以便正确生成mysql");
         }
 
-        // 查询本数据源相关技能
         LambdaQueryWrapper<MetadataSkill> metadataSkillLambdaQueryWrapper = new LambdaQueryWrapper<>();
         metadataSkillLambdaQueryWrapper.eq(MetadataSkill::getDsId, req.getDsId());
         List<MetadataSkill> skills = metadataSkillService.list(metadataSkillLambdaQueryWrapper);
         if (ObjectUtil.isEmpty(skills)) {
             throw new ParamErrorException("未从本数据源中检索到任何skills，请先从数据源管理中进行 AI 分析");
         }
+        return dataSource;
+    }
 
-        return queryDataGraphBuilder.run(req.getQuery(), dataSource);
+    private void sendEventQuietly(SseEmitter emitter, String eventName, Object payload) {
+        try {
+            emitter.send(SseEmitter.event().name(eventName).data(payload));
+        } catch (IOException ignored) {
+        }
     }
 
     @Data

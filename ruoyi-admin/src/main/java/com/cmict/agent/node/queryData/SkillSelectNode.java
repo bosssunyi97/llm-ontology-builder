@@ -15,12 +15,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class SkillSelectNode {
+
+    private static final String NODE_CODE = "skill_select";
 
     private final LlmService llmService;
 
@@ -30,8 +35,14 @@ public class SkillSelectNode {
     private MetadataSkillMapper metadataSkillMapper;
 
     public QueryState execute(QueryState state) {
+        return executeInternal(state, null);
+    }
 
-        // 查询本数据源相关技能
+    public QueryState executeStream(QueryState state, BiConsumer<String, Object> eventConsumer) {
+        return executeInternal(state, eventConsumer);
+    }
+
+    private QueryState executeInternal(QueryState state, BiConsumer<String, Object> eventConsumer) {
         LambdaQueryWrapper<MetadataSkill> metadataSkillLambdaQueryWrapper = new LambdaQueryWrapper<>();
         metadataSkillLambdaQueryWrapper.eq(MetadataSkill::getDsId, state.getDsId());
         List<MetadataSkill> skills = metadataSkillMapper.selectList(metadataSkillLambdaQueryWrapper);
@@ -40,18 +51,19 @@ public class SkillSelectNode {
         }
 
         String skillText = buildSkillText(skills);
-        // 技能选取提示词
         SysPrompt sysPrompt = sysPromptMapper.selectByPromptCode("agent_querydata_skill_select");
 
-        // 模型选取合适的skill
-        String result = llmService.ask(sysPrompt.getPromptContent(), skillText);
+        String result;
+        if (eventConsumer == null) {
+            result = llmService.ask(sysPrompt.getPromptContent(), skillText);
+        } else {
+            result = llmService.askStream(sysPrompt.getPromptContent(), skillText, chunk -> emitChunk(eventConsumer, chunk));
+        }
 
         JSONObject jsonObject = JSONUtil.parseObj(result);
         List<String> selectedSkillCodes = new ArrayList<>();
-        if (jsonObject.containsKey("selected_skills")) {
-            if (ObjectUtil.isNotEmpty(jsonObject.get("selected_skills"))) {
-                selectedSkillCodes = jsonObject.get("selected_skills", List.class);
-            }
+        if (jsonObject.containsKey("selected_skills") && ObjectUtil.isNotEmpty(jsonObject.get("selected_skills"))) {
+            selectedSkillCodes = jsonObject.get("selected_skills", List.class);
         }
         List<String> finalSelectedSkillCodes = selectedSkillCodes;
         List<MetadataSkill> selectedSkills = skills.stream()
@@ -63,10 +75,16 @@ public class SkillSelectNode {
         return state;
     }
 
-
     public String buildSkillText(List<MetadataSkill> skills) {
         return skills.stream()
                 .map(s -> s.getSkillCode() + ":" + s.getDescription())
                 .collect(Collectors.joining("\n"));
+    }
+
+    private void emitChunk(BiConsumer<String, Object> eventConsumer, String chunk) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("node", NODE_CODE);
+        payload.put("chunk", chunk);
+        eventConsumer.accept("llm_chunk", payload);
     }
 }

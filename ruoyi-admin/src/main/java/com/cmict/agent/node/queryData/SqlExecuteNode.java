@@ -1,20 +1,18 @@
 package com.cmict.agent.node.queryData;
 
 import com.cmict.agent.entity.QueryState;
-import com.cmict.dbapi.mapper.CommonMapper;
 import com.cmict.dbapi.service.ISqlExecutingService;
-import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.apache.poi.ss.formula.functions.T;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 @Component
 @RequiredArgsConstructor
@@ -31,5 +29,9 @@ public class SqlExecuteNode {
         List<Map<String, Object>> result = iSqlExecutingService.queryList(state.getDsId(), state.getSql(), new HashMap(), false);
         state.setSqlResult(result);
         return state;
+    }
+
+    public QueryState executeStream(QueryState state, BiConsumer<String, Object> eventConsumer) {
+        return execute(state);
     }
 }
