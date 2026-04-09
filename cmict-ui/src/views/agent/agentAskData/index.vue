@@ -51,6 +51,16 @@
                 class="msg-content md-content"
                 v-html="renderMarkdown(msg.content)"
               />
+              <div
+                v-if="msg.role === 'assistant' && msg.finalAnswer"
+                class="final-answer-card"
+              >
+                <div class="final-answer-title">最终回答</div>
+                <div
+                  class="final-answer-content md-content"
+                  v-html="renderMarkdown(msg.finalAnswer)"
+                />
+              </div>
             </div>
           </div>
 
@@ -106,7 +116,8 @@ export default {
       streamSteps: [],
       streamNodeContentMap: {},
       streamNodeOrder: [],
-      streamFinalAnswer: ""
+      streamFinalAnswer: "",
+      streamDoneReceived: false
     };
   },
   computed: {
@@ -160,9 +171,10 @@ export default {
 
       const time = this.formatNow();
       this.messages.push({ role: "user", time, content: query });
-      this.messages.push({ role: "assistant", time, content: "### Agent 执行过程\n准备开始..." });
+      this.messages.push({ role: "assistant", time, content: "### Agent 执行过程\n准备开始...", finalAnswer: "" });
       this.currentAssistantIndex = this.messages.length - 1;
       this.resetRunBuffers();
+      this.streamDoneReceived = false;
       this.question = "";
       this.loading = true;
       this.scrollBottom();
@@ -199,6 +211,15 @@ export default {
           const blocks = buffer.split("\n\n");
           buffer = blocks.pop() || "";
           blocks.forEach(block => this.handleSseBlock(block));
+
+          if (this.streamDoneReceived) {
+            await reader.cancel();
+            break;
+          }
+        }
+
+        if (buffer && buffer.trim()) {
+          this.handleSseBlock(buffer);
         }
       } catch (e) {
         this.$message.error(e && e.message ? e.message : "智能问数请求失败");
@@ -268,6 +289,8 @@ export default {
       }
 
       if (eventName === "done") {
+        this.streamDoneReceived = true;
+        this.loading = false;
         this.appendStep({ node: "finish", status: "end", message: "执行完成" });
         this.updateAssistantMessage();
       }
@@ -303,14 +326,8 @@ export default {
         }
       });
 
-      if (this.streamFinalAnswer) {
-        lines.push("");
-        lines.push("---");
-        lines.push("### 最终回答");
-        lines.push(this.streamFinalAnswer);
-      }
-
       this.$set(this.messages[this.currentAssistantIndex], "content", lines.join("\n"));
+      this.$set(this.messages[this.currentAssistantIndex], "finalAnswer", this.streamFinalAnswer || "");
       this.scrollBottom();
     },
 
@@ -513,6 +530,35 @@ export default {
   line-height: 1.65;
   font-size: 13px;
   word-break: break-word;
+}
+
+.final-answer-card {
+  margin-top: 12px;
+  border: 1px solid #cfe5ff;
+  background: linear-gradient(180deg, #f7fbff 0%, #eef6ff 100%);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.final-answer-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2d3d;
+  margin-bottom: 8px;
+}
+
+.final-answer-content {
+  font-size: 15px;
+  line-height: 1.85;
+  color: #1f2d3d;
+}
+
+.final-answer-content ::v-deep h1,
+.final-answer-content ::v-deep h2,
+.final-answer-content ::v-deep h3,
+.final-answer-content ::v-deep h4 {
+  margin: 6px 0;
+  font-weight: 700;
 }
 
 .md-content ::v-deep pre {

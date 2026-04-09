@@ -1,6 +1,10 @@
 package com.cmict.agent.node.queryData;
 
 
+import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
 import com.cmict.agent.entity.MetadataSkill;
 import com.cmict.agent.entity.QueryState;
 import com.cmict.agent.entity.SysPrompt;
@@ -55,9 +59,18 @@ public class SqlReviewNode {
             review = llmService.askStream(prompt, input, chunk -> emitChunk(eventConsumer, chunk));
         }
 
+        // 兜底 防止大模型返回多余字符串
+        review = review.replace("```json", "").replace("```", "");
         if (review.contains("pass")) {
-            state.setSqlPass(true);
-            state.setSqlReviewComment(null);
+            JSONObject jsonObject = JSONUtil.parseObj(review);
+            if (jsonObject.containsKey("pass") && ObjectUtil.equals(jsonObject.get("pass"), "true")) {
+                state.setSqlPass(true);
+                state.setSqlReviewComment(null);
+            } else {
+                state.setSqlPass(false);
+                state.setSqlReviewComment(review);
+                state.setRetryCount(state.getRetryCount() + 1);
+            }
         } else {
             state.setSqlPass(false);
             state.setSqlReviewComment(review);

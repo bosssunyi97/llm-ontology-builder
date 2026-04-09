@@ -160,7 +160,7 @@
         <div class="ai-drawer-title">元数据 AI 抽取（{{ aiCurrentDsName || '-' }}）</div>
         <div class="ai-status-row">
           <span class="ai-status-dot" :class="{ running: aiLoading }" />
-          <span class="ai-status-text">{{ aiLoading ? '实时分析中' : '已停止' }}</span>
+          <span class="ai-status-text">{{ aiLoading ? '实时分析中' : (aiSummary ? '分析完成' : '已停止') }}</span>
         </div>
         <el-progress
           :percentage="aiProgressPercent"
@@ -272,7 +272,8 @@ export default {
       aiTableResults: [],
       aiActivePanels: [],
       aiThinkingPanels: {},
-      aiTableIndexMap: {}
+      aiTableIndexMap: {},
+      aiDoneReceived: false
     };
   },
   created() {
@@ -469,6 +470,7 @@ export default {
       this.aiActivePanels = [];
       this.aiThinkingPanels = {};
       this.aiTableIndexMap = {};
+      this.aiDoneReceived = false;
 
       const url = `${process.env.VUE_APP_BASE_API}/agent/datasource/metadata/extract/stream`;
       const token = getToken();
@@ -505,8 +507,18 @@ export default {
           blocks.forEach(block => {
             this.handleSseBlock(block);
           });
+
+          if (this.aiDoneReceived) {
+            await reader.cancel();
+            break;
+          }
         }
 
+        if (buffer && buffer.trim()) {
+          this.handleSseBlock(buffer);
+        }
+
+        this.finalizePendingTableResults();
         this.$message.success("元数据AI抽取完成");
       } catch (e) {
         // eslint-disable-next-line no-console
@@ -531,7 +543,7 @@ export default {
         if (line.startsWith("event:")) {
           eventName = line.replace("event:", "").trim();
         } else if (line.startsWith("data:")) {
-          dataLines.push(line.replace("data:", "").trim());
+          dataLines.push(line.replace(/^data:\s?/, ""));
         }
       });
 
@@ -601,9 +613,26 @@ export default {
       }
 
       if (eventName === "done") {
+        this.aiDoneReceived = true;
         this.aiLogs.push({ type: "success", message: "已完成。" });
+        this.finalizePendingTableResults();
         this.scrollAiLogBottom();
       }
+    },
+
+    finalizePendingTableResults() {
+      const finalized = (this.aiTableResults || []).map(item => {
+        if (item && item.success === null) {
+          const hasError = !!item.errorMessage;
+          const hasOutput = !!(item.result || item.thinking);
+          return {
+            ...item,
+            success: hasError ? false : hasOutput
+          };
+        }
+        return item;
+      });
+      this.aiTableResults = finalized;
     },
 
     ensureTableResultItem(item) {
