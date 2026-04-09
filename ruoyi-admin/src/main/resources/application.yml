@@ -119,12 +119,13 @@ spring:
       # DeepSeek 官方 API 地址（必须设置）
       base-url: https://api.deepseek.com
       # 从 https://platform.deepseek.com/api_keys 获取
-      api-key: sk-3b7f8c55375c4e9bada7d50303d7230c
+      # api-key: sk-3b7f8c55375c4e9bada7d50303d7230c
+      api-key: sk-b68b6a0300cd4153b3a2c3bba9a3b281
       chat:
         options:
           # 推荐模型（根据需求选择）
           model: deepseek-chat        # 通用平衡模型（推荐起步）
-#          model: deepseek-reasoner  # 强推理模型（思考链更强，但更慢贵）
+          # model: deepseek-reasoner  # 强推理模型（思考链更强，但更慢贵）
           temperature: 0.7
           max-tokens: 8192
 
