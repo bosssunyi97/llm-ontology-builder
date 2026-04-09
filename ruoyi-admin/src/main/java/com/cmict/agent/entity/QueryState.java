@@ -1,5 +1,6 @@
 package com.cmict.agent.entity;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -11,6 +12,15 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class QueryState {
+
+    @Schema(description = "ID")
+    private String dsId;
+
+    @Schema(description = "数据源名称")
+    private String dsName;
+
+    @Schema(description = "数据库类型")
+    private String dbType;
 
     // 用户原始问题
     private String question;

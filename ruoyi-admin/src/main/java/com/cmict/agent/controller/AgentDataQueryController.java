@@ -1,10 +1,15 @@
 package com.cmict.agent.controller;
 
 
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.cmict.agent.entity.MetadataSkill;
 import com.cmict.agent.entity.QueryState;
 import com.cmict.agent.node.queryData.QueryDataGraphBuilder;
+import com.cmict.agent.service.IMetadataSkillService;
 import com.cmict.dbapi.entity.DataSource;
 import com.cmict.dbapi.service.IDataSourceService;
+import com.cmict.frame.container.exception.ParamErrorException;
 import com.cmict.frame.core.model.HttpResult;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
@@ -18,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.List;
 
 
 /**
@@ -33,14 +40,30 @@ public class AgentDataQueryController {
     private QueryDataGraphBuilder queryDataGraphBuilder;
     @Resource
     private IDataSourceService dataSourceService;
+    @Resource
+    private IMetadataSkillService metadataSkillService;
 
 
     @Operation(summary = "智能问数api")
     @PostMapping(value = "/data/string")
     public QueryState extractMetadataStream(@Valid @RequestBody AiAskDataReq req) {
         DataSource dataSource = dataSourceService.getById(req.getDsId());
+        if (ObjectUtil.isEmpty(dataSource)) {
+            throw new ParamErrorException("请正确选择数据源");
+        }
+        if (ObjectUtil.isEmpty(dataSource.getDbType())) {
+            throw new ParamErrorException("请为该数据源正确选择数据库类型，以便正确生成mysql");
+        }
 
-        return queryDataGraphBuilder.run(req.getQuery());
+        // 查询本数据源相关技能
+        LambdaQueryWrapper<MetadataSkill> metadataSkillLambdaQueryWrapper = new LambdaQueryWrapper<>();
+        metadataSkillLambdaQueryWrapper.eq(MetadataSkill::getDsId, req.getDsId());
+        List<MetadataSkill> skills = metadataSkillService.list(metadataSkillLambdaQueryWrapper);
+        if (ObjectUtil.isEmpty(skills)) {
+            throw new ParamErrorException("未从本数据源中检索到任何skills，请先从数据源管理中进行 AI 分析");
+        }
+
+        return queryDataGraphBuilder.run(req.getQuery(), dataSource);
     }
 
     @Data
