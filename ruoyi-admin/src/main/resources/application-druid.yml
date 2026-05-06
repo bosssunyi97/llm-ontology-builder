@@ -73,3 +73,23 @@ spring:
                     # model: deepseek-reasoner  # 强推理模型（思考链更强，但更慢贵）
                     temperature: 0.7
                     max-tokens: 8192
+
+# application.yml 配置更新
+# 添加以下配置到你的 application.yml
+# Agent AI 配置
+agent:
+    llm:
+        # LLM 请求超时时间（秒）
+        timeout-seconds: 120
+
+        # 重试次数
+        retry-times: 1
+
+        # 重试退避时间（秒）
+        retry-backoff-seconds: 1
+
+        # ✅ 新增：连接最大空闲时间（毫秒）
+        # 如果连接空闲超过这个时间，会自动重新创建
+        # 默认 600000ms = 10 分钟
+        # 建议根据你的 LLM 服务端配置调整（通常在 5-30 分钟之间）
+        connection-max-idle-ms: 600000

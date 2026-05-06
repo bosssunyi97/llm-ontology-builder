@@ -6,6 +6,7 @@ import com.cmict.dbapi.service.IDataSourceService;
 import com.cmict.frame.core.model.HttpResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -23,6 +24,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
  * Agent 侧数据源管理接口。
@@ -38,6 +40,9 @@ public class AgentDataSourceController {
 
     @Autowired
     private DatabaseMetadataTool databaseMetadataTool;
+
+    @Resource(name = "agentAsyncExecutor")
+    private Executor agentAsyncExecutor;
 
     @Operation(summary = "抽取数据源元数据并生成大模型分析素材")
     @PostMapping("/metadata/extract")
@@ -77,7 +82,7 @@ public class AgentDataSourceController {
                 sendEventQuietly(emitter, "error", error);
                 emitter.complete();
             }
-        });
+        }, agentAsyncExecutor);
         return emitter;
     }
 

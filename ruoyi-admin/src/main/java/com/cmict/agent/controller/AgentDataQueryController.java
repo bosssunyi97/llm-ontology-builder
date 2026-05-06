@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 
 /**
@@ -44,6 +45,8 @@ public class AgentDataQueryController {
     private IDataSourceService dataSourceService;
     @Resource
     private IMetadataSkillService metadataSkillService;
+    @Resource(name = "agentAsyncExecutor")
+    private Executor agentAsyncExecutor;
 
 
     @Operation(summary = "智能问数api")
@@ -73,7 +76,7 @@ public class AgentDataQueryController {
                 sendEventQuietly(emitter, "error", error);
                 emitter.complete();
             }
-        });
+        }, agentAsyncExecutor);
 
         return emitter;
     }

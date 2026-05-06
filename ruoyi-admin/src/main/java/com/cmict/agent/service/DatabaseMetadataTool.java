@@ -19,8 +19,11 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import reactor.util.retry.Retry;
 
+import java.time.Duration;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
@@ -41,14 +44,20 @@ public class DatabaseMetadataTool {
     @Resource
     private SysPromptMapper sysPromptMapper;
 
-    private final ChatClient chatClient;
+    @Resource
+    private ChatClient chatClient;
 
     @Resource
     private MetadataSkillMapper metadataSkillMapper;
 
-    public DatabaseMetadataTool(ChatClient.Builder chatClientBuilder) {
-        this.chatClient = chatClientBuilder.build();
-    }
+    @Value("${agent.llm.timeout-seconds:120}")
+    private long llmTimeoutSeconds;
+
+    @Value("${agent.llm.retry-times:1}")
+    private long llmRetryTimes;
+
+    @Value("${agent.llm.retry-backoff-seconds:1}")
+    private long llmRetryBackoffSeconds;
 
     /**
      * 抽取全部结构元数据 + 每表采样数据，并构建 skill（兼容旧调用）。
@@ -206,18 +215,28 @@ public class DatabaseMetadataTool {
                                           TableMeta tableMeta,
                                           TableAnalyzeResult tableResult,
                                           BiConsumer<String, Object> eventConsumer) {
-        if (eventConsumer == null) {
-            return this.chatClient.prompt(systemPrompt)
-                    .user(tableMeta.getPromptMaterial())
-                    .call()
-                    .content();
-        }
-
         StringBuilder rawBuilder = new StringBuilder();
-        this.chatClient.prompt(systemPrompt)
+        var contentFlux = this.chatClient.prompt(systemPrompt)
                 .user(tableMeta.getPromptMaterial())
                 .stream()
                 .content()
+                .timeout(Duration.ofSeconds(Math.max(1, llmTimeoutSeconds)));
+
+        if (eventConsumer == null) {
+            contentFlux
+                    .retryWhen(buildRetrySpec())
+                    .doOnNext(chunk -> {
+                        if (StrUtil.isBlank(chunk)) {
+                            return;
+                        }
+                        rawBuilder.append(chunk);
+                    })
+                    .blockLast();
+            return rawBuilder.toString();
+        }
+
+        contentFlux
+                .retryWhen(buildRetrySpec())
                 .doOnNext(chunk -> {
                     if (StrUtil.isBlank(chunk)) {
                         return;
@@ -238,6 +257,32 @@ public class DatabaseMetadataTool {
                 .blockLast();
 
         return rawBuilder.toString();
+    }
+
+    private Retry buildRetrySpec() {
+        long retryTimes = Math.max(0, llmRetryTimes);
+        long backoffSeconds = Math.max(1, llmRetryBackoffSeconds);
+        return Retry.backoff(retryTimes, Duration.ofSeconds(backoffSeconds))
+                .filter(this::isRetryableException);
+    }
+
+    private boolean isRetryableException(Throwable throwable) {
+        if (throwable == null) {
+            return false;
+        }
+        String msg = throwable.getMessage();
+        if (StrUtil.isBlank(msg)) {
+            return false;
+        }
+        String lower = msg.toLowerCase();
+        return lower.contains("timeout")
+                || lower.contains("timed out")
+                || lower.contains("429")
+                || lower.contains("502")
+                || lower.contains("503")
+                || lower.contains("504")
+                || lower.contains("connection reset")
+                || lower.contains("connection refused");
     }
 
     private ThinkingSplit splitThinkingForStreaming(String rawContent) {
