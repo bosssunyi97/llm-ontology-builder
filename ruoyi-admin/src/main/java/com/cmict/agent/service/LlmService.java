@@ -95,7 +95,8 @@ public class LlmService {
                     .timeout(Duration.ofSeconds(Math.max(1, llmTimeoutSeconds)))
                     .retryWhen(buildRetrySpec())
                     .doOnNext(chunk -> {
-                        if (StrUtil.isBlank(chunk)) {
+                        // 不要过滤掉空白字符！只过滤 null 和空字符串
+                        if (chunk == null || chunk.isEmpty()) {
                             return;
                         }
                         contentBuilder.append(chunk);
@@ -116,7 +117,8 @@ public class LlmService {
                             .content()
                             .timeout(Duration.ofSeconds(Math.max(1, llmTimeoutSeconds)))
                             .doOnNext(chunk -> {
-                                if (StrUtil.isBlank(chunk)) {
+                                // 不要过滤掉空白字符！
+                                if (chunk == null || chunk.isEmpty()) {
                                     return;
                                 }
                                 retryBuilder.append(chunk);
@@ -145,16 +147,24 @@ public class LlmService {
                     .timeout(Duration.ofSeconds(Math.max(1, llmTimeoutSeconds)))
                     .retryWhen(buildRetrySpec())
                     .doOnNext(chunk -> {
-                        if (StrUtil.isBlank(chunk)) {
+                        // 不要过滤掉空白字符！空格、换行等都是有意义的
+                        // 只过滤完全空的 chunk
+                        if (chunk == null || chunk.isEmpty()) {
                             return;
                         }
+
+                        log.info("LlmService.askStream chunk #{}: [{}] (length={})",
+                            contentBuilder.length() + chunk.length(), chunk, chunk.length());
                         contentBuilder.append(chunk);
                         if (chunkConsumer != null) {
                             chunkConsumer.accept(chunk);
                         }
                     })
                     .blockLast();
-            return contentBuilder.toString();
+
+            String result = contentBuilder.toString();
+            log.info("LlmService.askStream completed. Total length: {}", result.length());
+            return result;
         } catch (Exception e) {
             log.error("askStream() failed, attempting to recreate connection", e);
             // 如果出现连接相关错误，尝试重新创建连接后重试一次
@@ -169,9 +179,11 @@ public class LlmService {
                             .content()
                             .timeout(Duration.ofSeconds(Math.max(1, llmTimeoutSeconds)))
                             .doOnNext(chunk -> {
-                                if (StrUtil.isBlank(chunk)) {
+                                // 不要过滤掉空白字符！
+                                if (chunk == null || chunk.isEmpty()) {
                                     return;
                                 }
+                                log.info("LlmService.askStream retry chunk: [{}]", chunk);
                                 retryBuilder.append(chunk);
                                 if (chunkConsumer != null) {
                                     chunkConsumer.accept(chunk);
