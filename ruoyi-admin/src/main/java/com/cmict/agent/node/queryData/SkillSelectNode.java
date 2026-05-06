@@ -52,12 +52,13 @@ public class SkillSelectNode {
 
         String skillText = buildSkillText(skills);
         SysPrompt sysPrompt = sysPromptMapper.selectByPromptCode("agent_querydata_skill_select");
-
+        String promptContent = sysPrompt.getPromptContent();
+        promptContent += "\n\n\n\n  用户问题：" + state.getQuestion() + "\n";
         String result;
         if (eventConsumer == null) {
-            result = llmService.ask(sysPrompt.getPromptContent(), skillText);
+            result = llmService.ask(promptContent, skillText);
         } else {
-            result = llmService.askStream(sysPrompt.getPromptContent(), skillText, chunk -> emitChunk(eventConsumer, chunk));
+            result = llmService.askStream(promptContent, skillText, chunk -> emitChunk(eventConsumer, chunk));
         }
 
         JSONObject jsonObject = JSONUtil.parseObj(result);
