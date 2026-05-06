@@ -15,6 +15,7 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,6 +36,7 @@ import java.util.concurrent.Executor;
  * @Author: sunyi
  * @Date: 2026/4/9
  */
+@Slf4j
 @RestController
 @RequestMapping("/ai/ask")
 public class AgentDataQueryController {
@@ -59,7 +61,8 @@ public class AgentDataQueryController {
     @Operation(summary = "智能问数api（流式）")
     @PostMapping(value = "/data/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter askDataStream(@Valid @RequestBody AiAskDataReq req) {
-        SseEmitter emitter = new SseEmitter(0L);
+        // 改为 5 分钟超时，而不是 0
+        SseEmitter emitter = new SseEmitter(300000L);
 
         CompletableFuture.runAsync(() -> {
             try {
@@ -71,6 +74,7 @@ public class AgentDataQueryController {
                 sendEventQuietly(emitter, "done", "已完成");
                 emitter.complete();
             } catch (Exception e) {
+                log.error("Stream processing failed", e);
                 Map<String, Object> error = new LinkedHashMap<>();
                 error.put("message", e.getMessage());
                 sendEventQuietly(emitter, "error", error);
@@ -102,7 +106,9 @@ public class AgentDataQueryController {
     private void sendEventQuietly(SseEmitter emitter, String eventName, Object payload) {
         try {
             emitter.send(SseEmitter.event().name(eventName).data(payload));
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            // 添加日志而不是完全忽略异常
+            log.warn("Failed to send SSE event: eventName={}, error={}", eventName, e.getMessage());
         }
     }
 

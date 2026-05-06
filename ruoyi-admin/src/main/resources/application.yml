@@ -168,3 +168,16 @@ xss:
   excludes: /system/notice
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
+
+# Agent AI 配置
+agent:
+  llm:
+    # LLM 请求超时时间（秒）
+    timeout-seconds: 120
+    # 重试次数
+    retry-times: 1
+    # 重试退避时间（秒）
+    retry-backoff-seconds: 1
+    # 连接最大空闲时间（毫秒），超过这个时间则重新创建连接
+    # 默认 600000ms = 10 分钟
+    connection-max-idle-ms: 600000
