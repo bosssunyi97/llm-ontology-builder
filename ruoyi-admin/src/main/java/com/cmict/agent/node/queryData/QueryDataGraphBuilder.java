@@ -79,7 +79,7 @@ public class QueryDataGraphBuilder {
             emitStep(eventConsumer, "sql_review", "end", Boolean.TRUE.equals(state.getSqlPass())
                     ? "SQL审查通过"
                     : "SQL审查未通过，准备重试");
-        } while (!Boolean.TRUE.equals(state.getSqlPass()) && state.getRetryCount() < 2);
+        } while (!state.getSqlPass() && state.getRetryCount() < 2);
 
         emitStep(eventConsumer, "sql_execute", "start", "开始执行SQL");
         state = sqlExecuteNode.executeStream(state, eventConsumer);

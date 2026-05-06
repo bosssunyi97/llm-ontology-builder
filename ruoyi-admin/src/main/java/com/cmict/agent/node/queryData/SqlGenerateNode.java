@@ -1,5 +1,6 @@
 package com.cmict.agent.node.queryData;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.cmict.agent.entity.MetadataSkill;
 import com.cmict.agent.entity.QueryState;
 import com.cmict.agent.entity.SysPrompt;
@@ -45,6 +46,11 @@ public class SqlGenerateNode {
                 "库表相关信息：" + selectSkillContent +
                         "用户问题：" + state.getRewrittenQuestion() +
                         "SQL生成规划" + state.getSqlPlan();
+
+        if (ObjectUtil.isNotEmpty(state.getSql()) && ObjectUtil.isNotEmpty(state.getSqlReviewComment())) {
+            input += " 上一轮sql：" + state.getSql() + "\n" + state.getSqlReviewComment();
+            input += " 上一轮sql审查建议：" + state.getSqlReviewComment() + "\n" + state.getSqlReviewComment();
+        }
 
         String sql;
         if (eventConsumer == null) {
