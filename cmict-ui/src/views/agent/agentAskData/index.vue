@@ -47,19 +47,41 @@
                 <span>{{ roleText(msg.role) }}</span>
                 <span>{{ msg.time }}</span>
               </div>
-              <div
-                class="msg-content md-content"
-                v-html="renderMarkdown(msg.content)"
-              />
-              <div
-                v-if="msg.role === 'assistant' && msg.finalAnswer"
-                class="final-answer-card"
-              >
-                <div class="final-answer-title">最终回答</div>
-                <div
-                  class="final-answer-content md-content"
-                  v-html="renderMarkdown(msg.finalAnswer)"
-                />
+
+              <div v-if="msg.role !== 'assistant'" class="msg-content">
+                <markdown-renderer :text="msg.content || ''" />
+              </div>
+
+              <div v-else class="assistant-content">
+                <div class="assistant-process-card">
+                  <div class="assistant-section-title">执行步骤</div>
+                  <div v-if="msg.steps && msg.steps.length" class="step-list">
+                    <div v-for="(step, sIdx) in msg.steps" :key="`step_${idx}_${sIdx}`" class="step-item">
+                      <span class="step-status" :class="`is-${step.status}`">{{ statusText(step.status) }}</span>
+                      <span class="step-node">{{ nodeLabel(step.node) }}</span>
+                      <span class="step-message">{{ step.message || '-' }}</span>
+                    </div>
+                  </div>
+                  <div v-else class="step-empty">等待执行步骤...</div>
+                </div>
+
+                <div v-if="msg.outputs && msg.outputs.length" class="assistant-output-list">
+                  <div
+                    v-for="(output, oIdx) in msg.outputs"
+                    :key="`output_${idx}_${oIdx}`"
+                    class="assistant-output-item"
+                  >
+                    <div class="assistant-output-title">{{ nodeLabel(output.node) }} 输出</div>
+                    <markdown-renderer :text="output.content || ''" />
+                  </div>
+                </div>
+
+                <div v-if="msg.finalAnswer" class="final-answer-card">
+                  <div class="final-answer-title">最终回答</div>
+                  <div class="final-answer-content">
+                    <markdown-renderer :text="msg.finalAnswer || ''" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -100,9 +122,13 @@
 <script>
 import { dataSourceList } from "./api";
 import { getToken } from "@/utils/auth";
+import MarkdownRenderer from "@/components/MarkdownRenderer/index.vue";
 
 export default {
   name: "AgentAskData",
+  components: {
+    MarkdownRenderer
+  },
   data() {
     return {
       dsOptions: [],
@@ -171,7 +197,7 @@ export default {
 
       const time = this.formatNow();
       this.messages.push({ role: "user", time, content: query });
-      this.messages.push({ role: "assistant", time, content: "### Agent 执行过程\n准备开始...", finalAnswer: "" });
+      this.messages.push({ role: "assistant", time, content: "", steps: [], outputs: [], finalAnswer: "" });
       this.currentAssistantIndex = this.messages.length - 1;
       this.resetRunBuffers();
       this.streamDoneReceived = false;
@@ -310,24 +336,19 @@ export default {
         return;
       }
 
-      const lines = [];
-      lines.push("### Agent 执行过程");
+      const msg = this.messages[this.currentAssistantIndex];
+      const steps = this.streamSteps.map(item => ({ ...item }));
+      const outputs = this.streamNodeOrder
+        .map(node => ({
+          node,
+          content: this.streamNodeContentMap[node] || ""
+        }))
+        .filter(item => !!item.content);
 
-      this.streamSteps.forEach(item => {
-        lines.push(`- [${this.statusText(item.status)}] ${this.nodeLabel(item.node)}：${item.message}`);
-      });
-
-      this.streamNodeOrder.forEach(node => {
-        const content = this.streamNodeContentMap[node] || "";
-        if (content) {
-          lines.push("");
-          lines.push(`#### ${this.nodeLabel(node)} 输出`);
-          lines.push(content);
-        }
-      });
-
-      this.$set(this.messages[this.currentAssistantIndex], "content", lines.join("\n"));
-      this.$set(this.messages[this.currentAssistantIndex], "finalAnswer", this.streamFinalAnswer || "");
+      this.$set(msg, "steps", steps);
+      this.$set(msg, "outputs", outputs);
+      this.$set(msg, "finalAnswer", this.streamFinalAnswer || "");
+      this.$set(msg, "content", "");
       this.scrollBottom();
     },
 
@@ -386,35 +407,6 @@ export default {
           el.scrollTop = el.scrollHeight;
         }
       });
-    },
-
-    renderMarkdown(text) {
-      const safe = this.escapeHtml(text || "");
-      let html = safe;
-
-      html = html.replace(/```([\s\S]*?)```/g, (m, p1) => `<pre><code>${p1}</code></pre>`);
-      html = html.replace(/^######\s?(.*)$/gm, "<h6>$1</h6>");
-      html = html.replace(/^#####\s?(.*)$/gm, "<h5>$1</h5>");
-      html = html.replace(/^####\s?(.*)$/gm, "<h4>$1</h4>");
-      html = html.replace(/^###\s?(.*)$/gm, "<h3>$1</h3>");
-      html = html.replace(/^##\s?(.*)$/gm, "<h2>$1</h2>");
-      html = html.replace(/^#\s?(.*)$/gm, "<h1>$1</h1>");
-      html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
-      html = html.replace(/^-\s(.*)$/gm, "<li>$1</li>");
-      html = html.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
-      html = html.replace(/\n/g, "<br/>");
-      html = html.replace(/<br\/><ul>/g, "<ul>").replace(/<\/ul><br\/>/g, "</ul>");
-      return html;
-    },
-
-    escapeHtml(str) {
-      return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/\"/g, "&quot;")
-        .replace(/'/g, "&#39;");
     }
   }
 };
@@ -501,7 +493,7 @@ export default {
 }
 
 .msg-bubble {
-  max-width: 86%;
+  max-width: 90%;
   border-radius: 10px;
   padding: 12px 14px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
@@ -510,6 +502,7 @@ export default {
 .msg-row.is-user .msg-bubble {
   background: #409eff;
   color: #fff;
+  max-width: 70%;
 }
 
 .msg-row.is-assistant .msg-bubble,
@@ -532,8 +525,91 @@ export default {
   word-break: break-word;
 }
 
+.assistant-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.assistant-process-card,
+.assistant-output-item {
+  border: 1px solid #e9eef5;
+  border-radius: 10px;
+  background: #fafcff;
+  padding: 10px 12px;
+}
+
+.assistant-section-title,
+.assistant-output-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 8px;
+}
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.step-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 12px;
+}
+
+.step-status.is-start,
+.step-status.is-running {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.step-status.is-end {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.step-status.is-error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.step-node {
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.step-message {
+  color: #4b5563;
+}
+
+.step-empty {
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+.assistant-output-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .final-answer-card {
-  margin-top: 12px;
   border: 1px solid #cfe5ff;
   background: linear-gradient(180deg, #f7fbff 0%, #eef6ff 100%);
   border-radius: 10px;
@@ -553,32 +629,16 @@ export default {
   color: #1f2d3d;
 }
 
-.final-answer-content ::v-deep h1,
-.final-answer-content ::v-deep h2,
-.final-answer-content ::v-deep h3,
-.final-answer-content ::v-deep h4 {
-  margin: 6px 0;
-  font-weight: 700;
-}
-
-.md-content ::v-deep pre {
-  background: #0f172a;
-  color: #e2e8f0;
-  border-radius: 8px;
-  padding: 10px;
-  overflow-x: auto;
-}
-
-.md-content ::v-deep code {
-  background: #f2f6fc;
-  color: #606266;
-  border-radius: 4px;
-  padding: 1px 4px;
-}
-
-.msg-row.is-user .md-content ::v-deep code {
-  background: rgba(255, 255, 255, 0.2);
+.msg-row.is-user .msg-content ::v-deep a,
+.msg-row.is-user .msg-content ::v-deep p,
+.msg-row.is-user .msg-content ::v-deep li,
+.msg-row.is-user .msg-content ::v-deep strong,
+.msg-row.is-user .msg-content ::v-deep code {
   color: #fff;
+}
+
+.msg-row.is-user .msg-content ::v-deep code {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .typing-row {
