@@ -48,14 +48,14 @@ public class LlmService {
      */
     private volatile ChatClient currentChatClient;
 
-    /**
-     * 初始化 currentChatClient
-     */
-    @jakarta.annotation.PostConstruct
-    public void init() {
-        this.currentChatClient = ChatClient.builder(chatModel).build();
-        this.lastRequestTime.set(System.currentTimeMillis());
-    }
+//    /**
+//     * 初始化 currentChatClient
+//     */
+//    @jakarta.annotation.PostConstruct
+//    public void init() {
+//
+//        this.lastRequestTime.set(System.currentTimeMillis());
+//    }
 
     /**
      * 验证连接是否有效，如果空闲时间过长则重新创建
@@ -84,7 +84,8 @@ public class LlmService {
 
     public String ask(String prompt, String question) {
         // 在请求前验证连接
-        ensureConnectionValid();
+        // ensureConnectionValid();
+        this.currentChatClient = ChatClient.builder(chatModel).build();
 
         StringBuilder contentBuilder = new StringBuilder();
         try {
@@ -136,7 +137,8 @@ public class LlmService {
 
     public String askStream(String prompt, String question, Consumer<String> chunkConsumer) {
         // 在请求前验证连接
-        ensureConnectionValid();
+        // ensureConnectionValid();
+        this.currentChatClient = ChatClient.builder(chatModel).build();
 
         StringBuilder contentBuilder = new StringBuilder();
         try {
