@@ -43,11 +43,6 @@ public class LlmService {
      */
     private final AtomicLong lastRequestTime = new AtomicLong();
 
-    /**
-     * 当前 ChatClient 实例（支持动态重新创建）
-     */
-    private volatile ChatClient currentChatClient;
-
 //    /**
 //     * 初始化 currentChatClient
 //     */
@@ -63,13 +58,14 @@ public class LlmService {
     private void ensureConnectionValid() {
         long currentTime = System.currentTimeMillis();
         long idleTime = currentTime - lastRequestTime.get();
+        ChatClient currentChatClient = null;
 
         if (idleTime > connectionMaxIdleMs) {
             log.info("Connection idle for {}ms, exceeds max idle time {}ms. Recreating ChatClient.",
                     idleTime, connectionMaxIdleMs);
             try {
                 // 重新创建 ChatClient（会创建新的连接）
-                this.currentChatClient = ChatClient.builder(chatModel).build();
+                currentChatClient = ChatClient.builder(chatModel).build();
                 log.info("ChatClient recreated successfully");
             } catch (Exception e) {
                 log.error("Failed to recreate ChatClient", e);
@@ -85,7 +81,7 @@ public class LlmService {
     public String ask(String prompt, String question) {
         // 在请求前验证连接
         // ensureConnectionValid();
-        this.currentChatClient = ChatClient.builder(chatModel).build();
+        ChatClient currentChatClient = ChatClient.builder(chatModel).build();
 
         StringBuilder contentBuilder = new StringBuilder();
         try {
@@ -110,7 +106,7 @@ public class LlmService {
             if (isConnectionError(e)) {
                 log.info("Connection error detected, recreating ChatClient");
                 try {
-                    this.currentChatClient = ChatClient.builder(chatModel).build();
+                    currentChatClient = ChatClient.builder(chatModel).build();
                     StringBuilder retryBuilder = new StringBuilder();
                     currentChatClient.prompt(prompt)
                             .user(question)
@@ -138,7 +134,7 @@ public class LlmService {
     public String askStream(String prompt, String question, Consumer<String> chunkConsumer) {
         // 在请求前验证连接
         // ensureConnectionValid();
-        this.currentChatClient = ChatClient.builder(chatModel).build();
+        ChatClient currentChatClient = ChatClient.builder(chatModel).build();
 
         StringBuilder contentBuilder = new StringBuilder();
         try {
@@ -173,7 +169,7 @@ public class LlmService {
             if (isConnectionError(e)) {
                 log.info("Connection error detected, recreating ChatClient");
                 try {
-                    this.currentChatClient = ChatClient.builder(chatModel).build();
+                    currentChatClient = ChatClient.builder(chatModel).build();
                     StringBuilder retryBuilder = new StringBuilder();
                     currentChatClient.prompt(prompt)
                             .user(question)
@@ -249,19 +245,6 @@ public class LlmService {
                 || lower.contains("econnrefused");
     }
 
-    /**
-     * 手动重新创建连接（可通过管理端点调用）
-     */
-    public void refreshConnection() {
-        log.info("Manual connection refresh requested");
-        try {
-            this.currentChatClient = ChatClient.builder(chatModel).build();
-            this.lastRequestTime.set(System.currentTimeMillis());
-            log.info("ChatClient refreshed successfully");
-        } catch (Exception e) {
-            log.error("Failed to refresh ChatClient", e);
-        }
-    }
 
     /**
      * 获取连接状态信息（用于监控）
