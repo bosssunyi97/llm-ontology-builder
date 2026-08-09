@@ -239,26 +239,27 @@ export default {
 
 <style lang="scss" scoped>
 .tags-view-container {
-  height: 34px;
+  height: 38px;
   width: 100%;
   background: #fff;
-  border-bottom: 1px solid #e8e8e8;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .05);
+  border-bottom: 1px solid #e5e6eb;
+  box-shadow: none;
   .tags-view-wrapper {
     .tags-view-item {
       display: inline-block;
       position: relative;
       cursor: pointer;
-      height: 26px;
-      line-height: 26px;
-      border: 1px solid #e8e8e8;
-      color: #606266;
+      height: 28px;
+      line-height: 28px;
+      border: 1px solid #e5e6eb;
+      color: #646a73;
       background: #fff;
-      padding: 0 8px;
-      font-size: 12px;
-      margin-left: 5px;
-      margin-top: 4px;
-      border-radius: 4px;
+      padding: 0 12px;
+      font-size: 13px;
+      margin-left: 4px;
+      margin-top: 5px;
+      border-radius: 14px;
+      transition: all 0.2s;
       &:first-of-type {
         margin-left: 15px;
       }
@@ -266,22 +267,24 @@ export default {
         margin-right: 15px;
       }
       &:hover {
-        color: #5b8def;
-        border-color: #5b8def;
+        color: #3370FF;
+        border-color: #3370FF;
+        background-color: rgba(51,112,255,0.04);
       }
       &.active {
-        background-color: #e8f4ff;
-        color: #5b8def;
-        border-color: #5b8def;
+        background-color: rgba(51,112,255,0.08);
+        color: #3370FF;
+        border-color: rgba(51,112,255,0.3);
+        font-weight: 500;
         &::before {
           content: '';
-          background: #5b8def;
+          background: #3370FF;
           display: inline-block;
-          width: 8px;
-          height: 8px;
+          width: 6px;
+          height: 6px;
           border-radius: 50%;
           position: relative;
-          margin-right: 2px;
+          margin-right: 4px;
         }
       }
     }
@@ -298,18 +301,18 @@ export default {
     position: absolute;
     list-style-type: none;
     padding: 5px 0;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 400;
     color: #333;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, .1);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .08);
     li {
       margin: 0;
       padding: 7px 16px;
       cursor: pointer;
       &:hover {
-        background: var(--theme-light-9, #e8f4ff);
-        color: var(--theme, #5b8def);
+        background: rgba(51,112,255,0.06);
+        color: #3370FF;
       }
     }
   }

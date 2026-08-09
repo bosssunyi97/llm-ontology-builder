@@ -1,8 +1,9 @@
-// cover some element-ui styles
+// cover some element-ui styles - FASTGPT 风格
 
 .el-breadcrumb__inner,
 .el-breadcrumb__inner a {
   font-weight: 400 !important;
+  color: #646a73;
 }
 
 .el-upload {
@@ -46,12 +47,211 @@
   }
 }
 
-// to fixed https://github.com/ElemeFE/element/issues/2461
+// dialog 弹窗
 .el-dialog {
   transform: none;
   left: 0;
   position: relative;
   margin: 0 auto;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.1);
+
+  .el-dialog__header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid #f0f1f3;
+  }
+
+  .el-dialog__body {
+    padding: 24px;
+  }
+
+  .el-dialog__footer {
+    padding: 12px 24px 20px;
+    border-top: 1px solid #f0f1f3;
+  }
+}
+
+// 卡片样式
+.el-card {
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border: 1px solid #e5e6eb;
+
+  .el-card__header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #f0f1f3;
+    font-weight: 600;
+    font-size: 15px;
+    color: #1f2329;
+  }
+
+  .el-card__body {
+    padding: 20px;
+  }
+}
+
+// 表格样式
+.el-table {
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 14px;
+  border: 1px solid #e5e6eb;
+
+  th.el-table__cell {
+    background-color: #f7f8fa;
+    color: #646a73;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 12px 0;
+    border-bottom: 1px solid #e5e6eb;
+  }
+
+  td.el-table__cell {
+    padding: 14px 0;
+  }
+
+  .el-table__row:hover > td {
+    background-color: #f7f8fa !important;
+  }
+
+  &--striped .el-table__body tr.el-table__row--striped td {
+    background: #fafbfc;
+  }
+}
+
+// 按钮样式
+.el-button {
+  border-radius: 6px;
+  font-weight: 500;
+  transition: all 0.2s;
+
+  &--primary {
+    background-color: #3370FF;
+    border-color: #3370FF;
+
+    &:hover, &:focus {
+      background: #2B5FDB;
+      border-color: #2B5FDB;
+    }
+
+    &:active {
+      background: #2553C2;
+      border-color: #2553C2;
+    }
+
+    &.is-plain {
+      color: #3370FF;
+      background: rgba(51,112,255,0.06);
+      border-color: rgba(51,112,255,0.2);
+
+      &:hover {
+        background: rgba(51,112,255,0.1);
+        border-color: #3370FF;
+        color: #3370FF;
+      }
+    }
+  }
+
+  &--small {
+    border-radius: 4px;
+  }
+
+  &--mini {
+    border-radius: 4px;
+  }
+}
+
+// 输入框样式
+.el-input__inner {
+  border-radius: 6px;
+  border-color: #e5e6eb;
+  transition: all 0.2s;
+
+  &:hover {
+    border-color: #c0c4cc;
+  }
+
+  &:focus {
+    border-color: #3370FF;
+    box-shadow: 0 0 0 2px rgba(51,112,255,0.1);
+  }
+}
+
+.el-textarea__inner {
+  border-radius: 6px;
+  border-color: #e5e6eb;
+  transition: all 0.2s;
+
+  &:hover {
+    border-color: #c0c4cc;
+  }
+
+  &:focus {
+    border-color: #3370FF;
+    box-shadow: 0 0 0 2px rgba(51,112,255,0.1);
+  }
+}
+
+.el-select .el-input__inner {
+  border-radius: 6px;
+}
+
+// 分页样式
+.el-pagination {
+  padding: 16px 0;
+
+  .el-pager li {
+    border-radius: 4px;
+    font-weight: 500;
+
+    &.active {
+      background-color: #3370FF;
+      color: #fff;
+    }
+  }
+
+  button {
+    border-radius: 4px;
+  }
+}
+
+// 标签样式
+.el-tag {
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+// 下拉菜单
+.el-dropdown-menu {
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border: 1px solid #f0f1f3;
+  padding: 4px 0;
+
+  .el-dropdown-menu__item {
+    padding: 8px 16px;
+    font-size: 13px;
+    border-radius: 4px;
+    margin: 1px 4px;
+
+    &:hover {
+      background: rgba(51,112,255,0.06);
+      color: #3370FF;
+    }
+  }
+
+  a {
+    display: block
+  }
+}
+
+// 消息提示 & 通知
+.el-message {
+  border-radius: 8px;
+}
+
+.el-notification {
+  border-radius: 8px;
 }
 
 // refine element ui upload
@@ -63,13 +263,6 @@
       width: 100%;
       height: 200px;
     }
-  }
-}
-
-// dropdown
-.el-dropdown-menu {
-  a {
-    display: block
   }
 }
 

@@ -112,12 +112,12 @@ export default {
     return {
       version: "1.0.0",
       quickActions: [
-        { name: '用户管理', icon: 'el-icon-user', color: 'linear-gradient(135deg, #5b8def 0%, #36cfc9 100%)', route: '/system/user' },
-        { name: '角色管理', icon: 'el-icon-s-custom', color: 'linear-gradient(135deg, #f759ab 0%, #ffa940 100%)', route: '/system/role' },
-        { name: '菜单管理', icon: 'el-icon-menu', color: 'linear-gradient(135deg, #36cfc9 0%, #52c41a 100%)', route: '/system/menu' },
-        { name: '系统监控', icon: 'el-icon-monitor', color: 'linear-gradient(135deg, #ffa940 0%, #ff7875 100%)', route: '/monitor/online' },
-        { name: '定时任务', icon: 'el-icon-time', color: 'linear-gradient(135deg, #b37feb 0%, #5b8def 100%)', route: '/monitor/job' },
-        { name: '代码生成', icon: 'el-icon-document', color: 'linear-gradient(135deg, #36cfc9 0%, #b37feb 100%)', route: '/tool/gen' }
+        { name: '用户管理', icon: 'el-icon-user', color: 'linear-gradient(135deg, #3370FF 0%, #00B578 100%)', route: '/system/user' },
+        { name: '角色管理', icon: 'el-icon-s-custom', color: 'linear-gradient(135deg, #f759ab 0%, #FF8F1F 100%)', route: '/system/role' },
+        { name: '菜单管理', icon: 'el-icon-menu', color: 'linear-gradient(135deg, #00B578 0%, #52c41a 100%)', route: '/system/menu' },
+        { name: '系统监控', icon: 'el-icon-monitor', color: 'linear-gradient(135deg, #FF8F1F 0%, #F54A45 100%)', route: '/monitor/online' },
+        { name: '定时任务', icon: 'el-icon-time', color: 'linear-gradient(135deg, #b37feb 0%, #3370FF 100%)', route: '/monitor/job' },
+        { name: '代码生成', icon: 'el-icon-document', color: 'linear-gradient(135deg, #00B578 0%, #b37feb 100%)', route: '/tool/gen' }
       ]
     }
   },
@@ -134,13 +134,13 @@ export default {
 <style scoped lang="scss">
 .home-container {
   padding: 20px;
-  background: #f5f7fa;
-  min-height: calc(100vh - 84px);
+  background: #f7f8fa;
+  min-height: calc(100vh - 94px);
 }
 
 // 欢迎区域
 .welcome-section {
-  background: linear-gradient(135deg, #5b8def 0%, #36cfc9 100%);
+  background: linear-gradient(135deg, #3370FF 0%, #00B578 100%);
   border-radius: 16px;
   padding: 32px;
   margin-bottom: 20px;
@@ -197,7 +197,7 @@ export default {
     font-weight: 600;
     color: #303133;
     padding-left: 12px;
-    border-left: 3px solid #5b8def;
+    border-left: 3px solid #3370FF;
   }
 
   .action-card {
@@ -207,11 +207,11 @@ export default {
     text-align: center;
     cursor: pointer;
     transition: all 0.3s;
-    border: 1px solid #e8e8e8;
+    border: 1px solid #e5e6eb;
 
     &:hover {
       transform: translateY(-4px);
-      box-shadow: 0 8px 24px rgba(91, 141, 239, 0.15);
+      box-shadow: 0 8px 24px rgba(51, 112, 255, 0.15);
       border-color: transparent;
     }
 
@@ -245,7 +245,7 @@ export default {
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 16px;
-    border: 1px solid #e8e8e8;
+    border: 1px solid #e5e6eb;
 
     .card-header {
       margin-bottom: 16px;
@@ -255,7 +255,7 @@ export default {
         font-weight: 600;
         color: #303133;
         padding-left: 12px;
-        border-left: 3px solid #5b8def;
+        border-left: 3px solid #3370FF;
       }
     }
 
@@ -273,7 +273,7 @@ export default {
 
     i {
       font-size: 24px;
-      color: #5b8def;
+      color: #3370FF;
       opacity: 0.5;
     }
 
@@ -293,7 +293,7 @@ export default {
   display: flex;
   align-items: center;
   padding: 12px 0;
-  border-bottom: 1px solid #f5f7fa;
+  border-bottom: 1px solid #f0f1f3;
 
   &:last-child {
     border-bottom: none;
@@ -301,7 +301,7 @@ export default {
 
   i {
     font-size: 18px;
-    color: #5b8def;
+    color: #3370FF;
     margin-right: 12px;
     width: 24px;
   }
@@ -338,11 +338,11 @@ export default {
     color: #fff;
 
     &.backend {
-      background: linear-gradient(135deg, #5b8def 0%, #36cfc9 100%);
+      background: linear-gradient(135deg, #3370FF 0%, #00B578 100%);
     }
 
     &.frontend {
-      background: linear-gradient(135deg, #f759ab 0%, #ffa940 100%);
+      background: linear-gradient(135deg, #f759ab 0%, #FF8F1F 100%);
     }
   }
 }

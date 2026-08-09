@@ -57,11 +57,12 @@ export default {
 
 .sidebar-logo-container {
   position: relative;
-  height: 50px;
-  line-height: 50px;
-  background: #2b2f3a;
+  height: 56px;
+  line-height: 56px;
+  background: #ffffff;
   text-align: center;
   overflow: hidden;
+  border-bottom: 1px solid #e5e6eb;
 
   & .sidebar-logo-link {
     height: 100%;
@@ -77,11 +78,11 @@ export default {
     & .sidebar-title {
       display: inline-block;
       margin: 0;
-      color: #fff;
-      font-weight: 600;
-      line-height: 50px;
-      font-size: 14px;
-      font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
+      color: #1f2329;
+      font-weight: 700;
+      line-height: 56px;
+      font-size: 15px;
+      font-family: -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif;
       vertical-align: middle;
     }
   }

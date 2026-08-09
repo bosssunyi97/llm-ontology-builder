@@ -1,16 +1,26 @@
 <template>
   <div class="login-container">
+    <!-- 浮动装饰元素 -->
+    <div class="floating-shape shape-1"></div>
+    <div class="floating-shape shape-2"></div>
+    <div class="floating-shape shape-3"></div>
+    <div class="floating-shape shape-4"></div>
+
     <div class="login-form-wrapper">
-      <h3 class="login-title">欢迎登录</h3>
-      <p class="login-subtitle">请输入您的账号信息</p>
+      <div class="login-brand">
+        <div class="login-logo">
+          <img src="/favicon.ico" alt="logo" class="logo-img" />
+        </div>
+        <h3 class="login-title">{{ title }}</h3>
+      </div>
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
         <el-form-item prop="username">
           <el-input
             v-model="loginForm.username"
             type="text"
             auto-complete="off"
-            placeholder="请输入账号"
-            prefix-icon="el-icon-user"
+            placeholder="用户名"
+            @keyup.enter.native="handleLogin"
           />
         </el-form-item>
         <el-form-item prop="password">
@@ -18,8 +28,7 @@
             v-model="loginForm.password"
             type="password"
             auto-complete="off"
-            placeholder="请输入密码"
-            prefix-icon="el-icon-lock"
+            placeholder="密码"
             @keyup.enter.native="handleLogin"
           />
         </el-form-item>
@@ -29,15 +38,16 @@
               v-model="loginForm.code"
               auto-complete="off"
               placeholder="验证码"
-              prefix-icon="el-icon-key"
               @keyup.enter.native="handleLogin"
             />
             <img :src="codeUrl" @click="getCode" class="login-code-img"/>
           </div>
         </el-form-item>
-        <div class="login-options">
-          <el-checkbox v-model="loginForm.rememberMe">记住密码</el-checkbox>
-          <router-link v-if="register" class="register-link" :to="'/register'">立即注册</router-link>
+        <div class="login-agreement">
+          <span>使用即代表您已阅读并同意</span>
+          <a href="#" class="agreement-link">服务协议</a>
+          <span>和</span>
+          <a href="#" class="agreement-link">隐私协议</a>
         </div>
         <el-form-item>
           <el-button
@@ -46,13 +56,13 @@
             class="login-btn"
             @click.native.prevent="handleLogin"
           >
-            <span v-if="!loading">登 录</span>
+            <span v-if="!loading">登录</span>
             <span v-else>登录中...</span>
           </el-button>
         </el-form-item>
       </el-form>
       <div class="login-footer">
-        <span>{{ footerContent }}</span>
+        <a href="#" class="contact-link">无法登录，点击联系</a>
       </div>
     </div>
   </div>
@@ -161,73 +171,151 @@ export default {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(135deg, #5b8def 0%, #36cfc9 100%);
+  background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 50%, #ffffff 100%);
   position: relative;
 
+  /* 网格背景 */
   &::before {
     content: '';
     position: absolute;
-    width: 200%;
-    height: 200%;
-    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.08'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-    animation: move-bg 30s linear infinite;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image:
+      linear-gradient(rgba(51, 112, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(51, 112, 255, 0.06) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
   }
+}
 
-  @keyframes move-bg {
-    0% { transform: translate(0, 0); }
-    100% { transform: translate(-50%, -50%); }
+/* 浮动装饰元素 */
+.floating-shape {
+  position: absolute;
+  border-radius: 16px;
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.shape-1 {
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, #3370FF 0%, #6694ff 100%);
+  top: 15%;
+  left: 10%;
+  animation: float 6s ease-in-out infinite;
+}
+
+.shape-2 {
+  width: 60px;
+  height: 60px;
+  background: linear-gradient(135deg, #85b5ff 0%, #3370FF 100%);
+  top: 60%;
+  left: 8%;
+  animation: float 8s ease-in-out infinite 1s;
+}
+
+.shape-3 {
+  width: 70px;
+  height: 70px;
+  background: linear-gradient(135deg, #6694ff 0%, #a8c5ff 100%);
+  top: 20%;
+  right: 12%;
+  animation: float 7s ease-in-out infinite 0.5s;
+}
+
+.shape-4 {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(135deg, #a8c5ff 0%, #3370FF 100%);
+  top: 65%;
+  right: 10%;
+  animation: float 9s ease-in-out infinite 2s;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-20px) rotate(5deg);
   }
 }
 
 .login-form-wrapper {
   width: 100%;
-  max-width: 400px;
-  padding: 48px 40px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  max-width: 420px;
+  padding: 60px 48px 48px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 10px 15px -3px rgba(0, 0, 0, 0.05),
+    0 0 0 1px rgba(0, 0, 0, 0.02);
   z-index: 1;
   position: relative;
 }
 
-.login-title {
-  font-size: 28px;
-  font-weight: 600;
-  color: #303133;
-  margin-bottom: 8px;
-  text-align: center;
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 48px;
 }
 
-.login-subtitle {
-  color: #909399;
-  margin-bottom: 40px;
-  font-size: 14px;
-  text-align: center;
+.login-logo {
+  width: 40px;
+  height: 40px;
+
+  .logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.login-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1d2129;
+  margin: 0;
 }
 
 .login-form {
+  .el-form-item {
+    margin-bottom: 20px;
+  }
+
   .el-input {
-    height: 48px;
-    margin-bottom: 8px;
+    height: 44px;
 
     ::v-deep .el-input__inner {
-      height: 48px;
-      line-height: 48px;
+      height: 44px;
+      line-height: 44px;
       border-radius: 8px;
-      border: 1px solid #e4e7ed;
-      padding-left: 40px;
-      transition: all 0.3s;
+      border: 1px solid #e5e6eb;
+      padding-left: 16px;
+      font-size: 14px;
+      color: #1d2129;
+      background: #f7f8fa;
+      transition: all 0.2s;
+
+      &::placeholder {
+        color: #86909c;
+      }
 
       &:focus {
-        border-color: #5b8def;
-        box-shadow: 0 0 0 3px rgba(91, 141, 239, 0.1);
+        border-color: #3370FF;
+        background: #ffffff;
+        box-shadow: 0 0 0 3px rgba(51, 112, 255, 0.08);
       }
     }
 
     ::v-deep .el-input__prefix {
-      left: 12px;
-      color: #c0c4cc;
-      font-size: 18px;
+      display: none;
     }
   }
 }
@@ -242,53 +330,63 @@ export default {
 }
 
 .login-code-img {
-  height: 48px;
+  height: 44px;
   border-radius: 8px;
   cursor: pointer;
-  border: 1px solid #e4e7ed;
+  border: 1px solid #e5e6eb;
 }
 
-.login-options {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.login-agreement {
+  text-align: center;
+  font-size: 12px;
+  color: #86909c;
   margin-bottom: 24px;
+  line-height: 1.5;
 
-  .el-checkbox {
-    color: #606266;
-  }
-
-  .register-link {
-    color: #5b8def;
-    font-size: 14px;
+  .agreement-link {
+    color: #3370FF;
     text-decoration: none;
+    margin: 0 2px;
 
     &:hover {
-      color: #85b8ff;
+      text-decoration: underline;
     }
   }
 }
 
 .login-btn {
   width: 100%;
-  height: 48px;
+  height: 44px;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
-  background: linear-gradient(135deg, #5b8def 0%, #36cfc9 100%);
+  background: #3370FF;
   border: none;
-  transition: all 0.3s;
+  transition: all 0.2s;
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(91, 141, 239, 0.3);
+    background: #285fdb;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(51, 112, 255, 0.25);
+  }
+
+  &:active {
+    transform: translateY(0);
   }
 }
 
 .login-footer {
-  margin-top: 40px;
+  margin-top: 32px;
   text-align: center;
-  color: #c0c4cc;
-  font-size: 12px;
+
+  .contact-link {
+    color: #3370FF;
+    font-size: 13px;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 </style>

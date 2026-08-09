@@ -126,10 +126,10 @@ export default {
   overflow: hidden;
   position: relative;
   background: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid #e5e6eb;
   display: flex;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 20px;
   box-sizing: border-box;
 
   .hamburger-container {
@@ -141,10 +141,10 @@ export default {
     flex-shrink: 0;
     padding: 0 12px;
     border-radius: 8px;
-    transition: all 0.3s;
+    transition: all 0.2s;
 
     &:hover {
-      background: #f5f7fa;
+      background: rgba(51,112,255,0.06);
     }
   }
 
@@ -190,11 +190,11 @@ export default {
 
       &.hover-effect {
         cursor: pointer;
-        transition: all 0.3s;
+        transition: all 0.2s;
 
         &:hover {
-          background: #f5f7fa;
-          color: var(--theme, #5b8def);
+          background: rgba(51,112,255,0.06);
+          color: var(--theme, #3370FF);
         }
       }
     }
@@ -203,10 +203,10 @@ export default {
       margin-left: 8px;
       padding: 0 12px;
       border-radius: 20px;
-      transition: all 0.3s;
+      transition: all 0.2s;
 
       &:hover {
-        background: #f5f7fa;
+        background: rgba(51,112,255,0.06);
       }
 
       .avatar-wrapper {
@@ -218,7 +218,7 @@ export default {
           width: 32px;
           height: 32px;
           border-radius: 50%;
-          border: 2px solid #e8e8e8;
+          border: 2px solid #e5e6eb;
         }
 
         .user-nickname {
@@ -242,7 +242,7 @@ export default {
   margin-top: 8px;
   border-radius: 8px;
   padding: 8px 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 
   .el-dropdown-item {
     i {

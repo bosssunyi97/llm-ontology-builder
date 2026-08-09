@@ -414,8 +414,8 @@ export default {
 
 <style scoped lang="scss">
 .ask-data-page {
-  background: #f5f7fa;
-  min-height: calc(100vh - 84px);
+  background: #f7f8fa;
+  min-height: calc(100vh - 94px);
 }
 
 .ask-shell {

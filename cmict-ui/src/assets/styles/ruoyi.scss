@@ -85,17 +85,18 @@
   overflow: auto;
   overflow-x: hidden;
   max-height: 70vh;
-  padding: 10px 20px 0;
+  padding: 10px 24px 0;
 }
 
 .el-table {
   .el-table__header-wrapper, .el-table__fixed-header-wrapper {
     th {
       word-break: break-word;
-      background-color: #f8f8f9;
-      color: #515a6e;
-      height: 40px;
+      background-color: #f7f8fa;
+      color: #646a73;
+      height: 42px;
       font-size: 13px;
+      font-weight: 600;
     }
   }
 
@@ -125,9 +126,9 @@
 /* tree border */
 .tree-border {
   margin-top: 5px;
-  border: 1px solid #e5e6e7;
+  border: 1px solid #e5e6eb;
   background: #FFFFFF none;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 /* horizontal el menu */
@@ -195,12 +196,16 @@
 }
 
 .el-card__header {
-  padding: 14px 15px 7px;
+  padding: 16px 20px;
   min-height: 40px;
+  font-weight: 600;
+  font-size: 15px;
+  color: #1f2329;
+  border-bottom: 1px solid #f0f1f3;
 }
 
 .el-card__body {
-  padding: 15px 20px 20px 20px;
+  padding: 20px;
 }
 
 .card-box {

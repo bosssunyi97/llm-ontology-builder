@@ -1,25 +1,25 @@
-// base color - 简约现代风格
-$blue:#5b8def;
-$light-blue:#85b8ff;
-$red:#ff7875;
+// base color - FASTGPT 低饱和度蓝
+$blue:#3370FF;
+$light-blue:#85b5ff;
+$red:#F54A45;
 $pink: #f759ab;
-$green: #36cfc9;
+$green: #00B578;
 $tiffany: #5cdbd3;
-$yellow:#ffc53d;
-$panGreen: #52c41a;
+$yellow:#FF8F1F;
+$panGreen: #00B578;
 
-// 默认菜单主题风格 - 现代简约白色侧边栏
-$base-menu-color:rgba(0, 0, 0, 0.65);
-$base-menu-color-active:#5b8def;
+// 默认菜单主题风格 - FASTGPT 白色侧边栏
+$base-menu-color:rgba(0, 0, 0, 0.55);
+$base-menu-color-active:#3370FF;
 $base-menu-background:#ffffff;
-$base-logo-title-color: #303133;
+$base-logo-title-color: #1f2329;
 
-$base-menu-light-color:rgba(0,0,0,.65);
+$base-menu-light-color:rgba(0,0,0,.55);
 $base-menu-light-background:#ffffff;
-$base-logo-light-title-color: #303133;
+$base-logo-light-title-color: #1f2329;
 
-$base-sub-menu-background:#f5f7fa;
-$base-sub-menu-hover:#e8f4ff;
+$base-sub-menu-background:#f7f8fa;
+$base-sub-menu-hover:rgba(51,112,255,0.06);
 
 // 自定义暗色菜单风格
 /**
@@ -36,7 +36,7 @@ $base-sub-menu-background:#000c17;
 $base-sub-menu-hover:#001528;
 */
 
-$base-sidebar-width: 200px;
+$base-sidebar-width: 220px;
 
 // the :export directive is the magic sauce for webpack
 // https://www.bluematador.com/blog/how-to-share-variables-between-js-and-sass
