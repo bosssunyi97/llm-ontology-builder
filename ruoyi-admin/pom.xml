@@ -158,6 +158,12 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
         </dependency>
+
+        <!-- Spring AI JDBC Chat Memory Repository：对话记忆持久化到 MySQL -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-chat-memory-repository-jdbc</artifactId>
+        </dependency>
         <!-- LangGraph4j 核心 -->
         <dependency>
             <groupId>org.bsc.langgraph4j</groupId>

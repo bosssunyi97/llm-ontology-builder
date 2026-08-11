@@ -78,6 +78,13 @@ spring:
       # 开启 dbapi 动态多数据源（DsProcessorConfig、DbapiRoutingDataSourceConfig 依赖此开关）
       enabled: true
       strict: true
+  ai:
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: never
+            platform: mysql
   # 文件上传
   servlet:
     multipart:
