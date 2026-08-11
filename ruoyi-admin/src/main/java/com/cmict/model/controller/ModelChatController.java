@@ -11,8 +11,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,12 @@ public class ModelChatController extends BaseController {
     @PostMapping("/send")
     public HttpResult<Map<String, Object>> send(@Valid @RequestBody ChatSendDTO dto) {
         return HttpResult.success(modelChatService.sendMessage(dto));
+    }
+
+    @Operation(summary = "流式发送消息（SSE，打字机效果）")
+    @PostMapping(value = "/send/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter sendStream(@Valid @RequestBody ChatSendDTO dto) {
+        return modelChatService.sendMessageStream(dto);
     }
 
     @Operation(summary = "获取当前用户的会话列表")

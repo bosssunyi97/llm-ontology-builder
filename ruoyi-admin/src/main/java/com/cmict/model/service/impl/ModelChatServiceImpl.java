@@ -23,6 +23,7 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Date;
 import java.util.List;
@@ -106,6 +107,81 @@ public class ModelChatServiceImpl implements IModelChatService {
         }
 
         return Map.of("reply", reply, "sessionId", sessionId);
+    }
+
+    @Override
+    public SseEmitter sendMessageStream(ChatSendDTO dto) {
+        String currentUser = AuthInfoUtil.getNickName();
+
+        // 1. 获取或创建会话
+        ModelChatSession session = getOrCreateSession(dto, currentUser);
+        String sessionId = session.getSessionId();
+
+        // 2. 获取模型配置
+        ModelConfig modelConfig = getModelConfig(dto.getModelId(), session.getModelId());
+        if (modelConfig == null || modelConfig.getStatus() == 0) {
+            throw new ParamErrorException("未找到可用的LLM模型，请先在「模型配置」中添加并启用一个LLM类型的模型");
+        }
+
+        // 3. 持久化用户消息（流式开始前先入库，方便前端立即展示）
+        saveMessage(sessionId, "user", dto.getMessage());
+
+        // 4. 构建带记忆的 ChatClient
+        ChatClient chatClient = buildChatClient(modelConfig);
+
+        // 5. 创建 SseEmitter（5分钟超时）
+        SseEmitter emitter = new SseEmitter(300_000L);
+
+        // 6. 用于收集完整回复
+        StringBuffer fullReply = new StringBuffer();
+
+        // 7. 流式调用模型
+        chatClient.prompt()
+                .user(dto.getMessage())
+                .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, sessionId))
+                .stream()
+                .content()
+                .subscribe(
+                        token -> {
+                            // 每个 token 发送一条 SSE 事件
+                            try {
+                                emitter.send(SseEmitter.event().data(token));
+                                fullReply.append(token);
+                            } catch (Exception e) {
+                                // 客户端断开连接时 emit 会失败，取消订阅即可
+                                log.debug("SSE 发送失败（客户端可能已断开），sessionId={}", sessionId);
+                            }
+                        },
+                        error -> {
+                            // 模型调用出错
+                            log.error("流式调用模型失败，sessionId={}", sessionId, error);
+                            emitter.completeWithError(error);
+                        },
+                        () -> {
+                            // 流结束，持久化 assistant 消息
+                            try {
+                                saveMessage(sessionId, "assistant", fullReply.toString());
+
+                                // 更新会话名称
+                                if (StrUtil.isBlank(session.getSessionName())) {
+                                    String name = StrUtil.sub(dto.getMessage(), 0, 20);
+                                    session.setSessionName(name);
+                                    sessionMapper.updateById(session);
+                                }
+
+                                // 发送结束事件（带上 sessionId 方便前端关联）
+                                emitter.send(SseEmitter.event()
+                                        .name("done")
+                                        .data(Map.of("sessionId", sessionId)));
+                                emitter.complete();
+                            } catch (Exception e) {
+                                log.error("SSE 结束处理失败，sessionId={}", sessionId, e);
+                                emitter.completeWithError(e);
+                            }
+                        }
+                );
+
+        return emitter;
     }
 
     @Override

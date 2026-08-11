@@ -73,16 +73,6 @@
             </div>
           </div>
         </template>
-
-        <!-- 打字中效果 -->
-        <div v-if="replying" class="message-row assistant">
-          <div class="avatar assistant-avatar">AI</div>
-          <div class="message-bubble assistant-bubble">
-            <div class="bubble-content typing">
-              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-          </div>
-        </div>
       </div>
 
       <!-- 输入区 -->
@@ -110,7 +100,7 @@
 </template>
 
 <script>
-import { chatSend, chatSessions, chatMessages, chatDeleteSession } from "./api";
+import { chatSend, chatSendStream, chatSessions, chatMessages, chatDeleteSession } from "./api";
 import { modelConfigList } from "../config/api";
 
 export default {
@@ -203,7 +193,7 @@ export default {
       }
     },
 
-    // ---- 发送消息 ----
+    // ---- 发送消息（流式 SSE） ----
     async handleSend() {
       const text = this.inputText.trim();
       if (!text || this.replying) return;
@@ -217,31 +207,42 @@ export default {
       this.messageList.push({ role: "user", content: text });
       this.inputText = "";
       this.replying = true;
+
+      // 在尾部追加一个空的 assistant 气泡（流式逐字填充）
+      this.messageList.push({ role: "assistant", content: "" });
+      const assistantIdx = this.messageList.length - 1;
       this.$nextTick(() => this.scrollToBottom());
 
+      const dto = {
+        sessionId: this.currentSessionId || undefined,
+        message: text,
+        modelId: this.selectedModelId || undefined
+      };
+
       try {
-        const dto = {
-          sessionId: this.currentSessionId || undefined,
-          message: text,
-          modelId: this.selectedModelId || undefined
-        };
-        const res = await chatSend(dto);
-        if (res && res.code === 200) {
-          const data = res.data || {};
-          // 首次创建会话，更新 sessionId
-          if (!this.currentSessionId && data.sessionId) {
-            this.currentSessionId = data.sessionId;
-            await this.loadSessions();
+        await chatSendStream(
+          dto,
+          // onToken —— 每收到一个 token，追加到 assistant 气泡尾部
+          (token) => {
+            this.messageList[assistantIdx].content += token;
+            this.$nextTick(() => this.scrollToBottom());
+          },
+          // onDone —— 流结束，处理 sessionId
+          (doneData) => {
+            if (!this.currentSessionId && doneData.sessionId) {
+              this.currentSessionId = doneData.sessionId;
+              this.loadSessions();
+            }
+          },
+          // onError —— 网络层错误
+          (err) => {
+            throw err;
           }
-          this.messageList.push({ role: "assistant", content: data.reply || "" });
-        } else {
-          this.$message.error(res.msg || "发送失败");
-          this.messageList.pop(); // 回滚用户消息
-          this.inputText = text;
-        }
+        );
       } catch (e) {
-        this.$message.error("发送失败：" + (e.message || "网络错误"));
+        // 回滚：移除空的 assistant 气泡
         this.messageList.pop();
+        this.$message.error("发送失败：" + (e.message || "网络错误"));
         this.inputText = text;
       } finally {
         this.replying = false;
@@ -456,27 +457,6 @@ export default {
   border-radius: 3px;
   padding: 1px 4px;
   font-size: 12px;
-}
-
-/* 打字动画 */
-.typing {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 0;
-}
-.dot {
-  width: 8px;
-  height: 8px;
-  background: #67c23a;
-  border-radius: 50%;
-  animation: dotBounce 1.2s infinite;
-}
-.dot:nth-child(2) { animation-delay: 0.2s; }
-.dot:nth-child(3) { animation-delay: 0.4s; }
-@keyframes dotBounce {
-  0%, 60%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-6px); }
 }
 
 /* 输入区 */
