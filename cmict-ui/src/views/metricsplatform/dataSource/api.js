@@ -79,12 +79,3 @@ export function connectivityTest(data) {
     data
   });
 }
-
-// 元数据 AI 抽取
-export function extractMetadataApi(data) {
-  return request({
-    url: "/agent/datasource/metadata/extract",
-    method: "post",
-    data
-  });
-}
