@@ -10,10 +10,9 @@ import javax.sql.DataSource;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.injector.DefaultSqlInjector;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import org.apache.ibatis.io.VFS;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.SqlSessionFactoryBean;
+import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import org.mybatis.spring.boot.autoconfigure.SpringBootVFS;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -123,6 +122,13 @@ public class MyBatisConfig
     }
 
     @Bean
+    public GlobalConfig globalConfig() {
+        GlobalConfig globalConfig = new GlobalConfig();
+        globalConfig.setSqlInjector(new DefaultSqlInjector());
+        return globalConfig;
+    }
+
+    @Bean
     public SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception
     {
         String typeAliasesPackage = env.getProperty("mybatis.typeAliasesPackage");
@@ -141,13 +147,6 @@ public class MyBatisConfig
         if (mybatisPlusInterceptor != null) {
             sessionFactory.setPlugins(mybatisPlusInterceptor);
         }
-
-
-        // 关键：启用 MyBatis-Plus 默认 SQL 注入（否则 BaseMapper 内置方法如 selectList 无法绑定）
-        GlobalConfig globalConfig = new GlobalConfig();
-        globalConfig.setSqlInjector(new DefaultSqlInjector());
-        sessionFactory.setGlobalConfig(globalConfig);
-
 
         return sessionFactory.getObject();
     }

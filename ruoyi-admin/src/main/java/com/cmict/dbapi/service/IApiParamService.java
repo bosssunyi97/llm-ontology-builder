@@ -1,6 +1,6 @@
 package com.cmict.dbapi.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 import com.cmict.dbapi.constant.ResultTypeEnum;
 import com.cmict.dbapi.entity.ApiParam;
 import com.cmict.dbapi.model.dto.ApiParamDTO;

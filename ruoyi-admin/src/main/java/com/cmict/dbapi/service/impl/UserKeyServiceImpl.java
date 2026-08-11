@@ -2,7 +2,7 @@ package com.cmict.dbapi.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.cmict.dbapi.constant.DbApiCache;
 import com.cmict.dbapi.entity.UserKey;
 import com.cmict.dbapi.mapper.UserKeyMapper;

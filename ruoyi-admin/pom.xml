@@ -15,10 +15,10 @@
         web服务入口
     </description>
     <properties>
-        <!-- Spring AI 版本（推荐 1.1.4，稳定；若想用最新可改成 2.0.0-M4） -->
-        <spring-ai.version>1.1.3</spring-ai.version>
+        <!-- Spring AI 2.x 需要 Spring Boot 4.x + Java 21 -->
+        <spring-ai.version>2.0.0</spring-ai.version>
         <!-- LangGraph4j 最新稳定版 -->
-        <langgraph4j.version>1.8.11</langgraph4j.version>
+        <langgraph4j.version>1.8.24</langgraph4j.version>
     </properties>
 
     <dependencyManagement>
@@ -26,7 +26,7 @@
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-bom</artifactId>
-                <version>3.5.9</version>
+                <version>${mybatis-plus.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -101,7 +101,7 @@
         <!-- 兼容 dbapi 迁移模块：MyBatis-Plus（Spring Boot 3） -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
         </dependency>
 
         <!-- 兼容 dbapi 迁移模块：MyBatis-Plus 基础类型（仅用于编译 Page 等类型） -->
@@ -118,8 +118,8 @@
         <!-- 兼容 dbapi 迁移模块：动态数据源 -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>dynamic-datasource-spring-boot3-starter</artifactId>
-            <version>4.3.1</version>
+            <artifactId>dynamic-datasource-spring-boot4-starter</artifactId>
+            <version>4.5.0</version>
         </dependency>
 
         <!-- 兼容 dbapi 迁移模块：工具库（Hutool） -->
@@ -176,11 +176,7 @@
             <artifactId>langgraph4j-springai-agentexecutor</artifactId>
         </dependency>
 
-        <!-- 核心库（通常 BOM 已经管理） -->
-        <dependency>
-            <groupId>org.bsc.langgraph4j</groupId>
-            <artifactId>langgraph4j-core</artifactId>
-        </dependency>
+
 
 
         <!--        使用 langgraph4j-spring-ai + langgraph4j-springai-agentexecutor 可以实现以下能力：-->

@@ -10,7 +10,7 @@ import com.baomidou.dynamic.datasource.creator.DataSourceCreator;
 import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.cmict.dbapi.constant.DbApiCache;
 import com.cmict.dbapi.constant.DbTypeEnum;
 import com.cmict.dbapi.entity.DataSource;
@@ -32,6 +32,7 @@ import com.cmict.frame.mybatisplus.model.PageParam;
 import com.cmict.frame.redis.annotation.RedisCacheEvict;
 import com.cmict.frame.redis.annotation.RedisCached;
 import com.cmict.frame.redis.util.RedisUtil;
+import com.cmict.system.mapper.SysUserMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -196,12 +197,15 @@ public class DataSourceServiceImpl extends ServiceImpl<DataSourceMapper, DataSou
         return BeanUtil.copyToList(datasourceList, DataSourceBaseVO.class);
     }
 
+    @Autowired
+    private DataSourceMapper dataSourceMapper;
+
     @Override
     public Page<DataSourcePageVO> pageDataSource(PageParam cond, DataSourceParam param) {
         Page<DataSource> page = new Page<>(cond.getCurrentPage(), cond.getPageSize());
         LambdaQueryWrapper<DataSource> wrapper = createWrapper(param);
         wrapper.orderBy(true, ObjectUtil.equal(1, cond.getAscFlag()), DataSource::getCreateTime);
-        page(page, wrapper);
+        dataSourceMapper.selectPage(page, wrapper);
         Page<DataSourcePageVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         if (CollUtil.isNotEmpty(page.getRecords())) {
             result.setRecords(BeanUtil.copyToList(page.getRecords(), DataSourcePageVO.class));

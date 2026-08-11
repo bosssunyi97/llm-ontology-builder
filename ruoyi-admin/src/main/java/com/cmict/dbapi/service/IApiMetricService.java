@@ -1,7 +1,7 @@
 package com.cmict.dbapi.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 import com.cmict.dbapi.entity.ApiMetric;
 import com.cmict.dbapi.model.dto.ApiMetricAddDTO;
 import com.cmict.dbapi.model.dto.ApiMetricUpdateDTO;

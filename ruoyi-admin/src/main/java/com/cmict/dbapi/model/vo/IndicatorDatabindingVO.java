@@ -2,7 +2,7 @@ package com.cmict.dbapi.model.vo;
 
 import com.alibaba.fastjson2.annotation.JSONField;
 import com.baomidou.mybatisplus.annotation.*;
-import com.baomidou.mybatisplus.extension.activerecord.Model;
+import com.baomidou.mybatisplus.spring.activerecord.Model;
 import com.cmict.frame.core.json.LongToStrWriter;
 import com.cmict.frame.core.json.StrToLongReader;
 import com.fasterxml.jackson.annotation.JsonFormat;

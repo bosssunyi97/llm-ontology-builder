@@ -3,7 +3,7 @@ package com.cmict.agent.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.cmict.agent.entity.MetadataSkill;
 import com.cmict.agent.mapper.MetadataSkillMapper;
 import com.cmict.agent.model.ao.MetadataSkillParam;

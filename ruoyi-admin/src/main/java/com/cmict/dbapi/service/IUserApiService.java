@@ -1,7 +1,7 @@
 package com.cmict.dbapi.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 import com.cmict.dbapi.entity.UserApi;
 import com.cmict.dbapi.model.ao.ApiUserParam;
 import com.cmict.dbapi.model.ao.UserApiParam;
