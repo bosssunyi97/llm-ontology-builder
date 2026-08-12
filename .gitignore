@@ -11,6 +11,9 @@ target/
 ######################################################################
 # IDE
 
+### Cursor ###
+.cursor/mcp.json
+
 ### STS ###
 .apt_generated
 .classpath

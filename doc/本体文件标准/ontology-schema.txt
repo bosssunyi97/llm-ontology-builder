@@ -1,0 +1,757 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/ontology-schema-v1.json",
+  "title": "AI Ontology Schema",
+  "description": "Ontology V1 schema for AI-generated business ontology, supporting Text-to-SQL/NL2SQL. Core ontology types are Object, Relation and Action.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ontologyVersion",
+    "metadata",
+    "domains",
+    "objects",
+    "relations",
+    "actions"
+  ],
+  "properties": {
+    "ontologyVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/domain"
+      },
+      "uniqueItems": true
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/objectType"
+      },
+      "uniqueItems": true
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relationType"
+      },
+      "uniqueItems": true
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/actionType"
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z][A-Za-z0-9_.:-]*$"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "AI_GENERATED",
+            "AI_INFERRED",
+            "HUMAN_CREATED",
+            "IMPORTED",
+            "AI_REFINED"
+          ]
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "PENDING_REVIEW",
+            "CONFIRMED",
+            "REJECTED"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "reviewedBy": {
+          "type": "string"
+        },
+        "reviewedAt": {
+          "type": "string"
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "version": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "type": "string"
+        },
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "generatedBy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "AI",
+                "HUMAN",
+                "HYBRID",
+                "IMPORT"
+              ]
+            },
+            "model": {
+              "type": "string"
+            },
+            "promptVersion": {
+              "type": "string"
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "mysql",
+            "postgresql",
+            "oracle",
+            "dm8",
+            "sqlserver",
+            "sqlite",
+            "other"
+          ]
+        },
+        "schema": {
+          "type": "string"
+        },
+        "catalog": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "type": "string"
+        },
+        "parentDomainId": {
+          "$ref": "#/$defs/id"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "semantic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "businessDefinition": {
+          "type": "string"
+        },
+        "synonyms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "physical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "column"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "dataType": {
+          "type": "string"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "precision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "default": {},
+        "comment": {
+          "type": "string"
+        }
+      }
+    },
+    "valueMapping": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "property": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "role",
+        "physical"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "IDENTIFIER",
+            "DIMENSION",
+            "MEASURE",
+            "ATTRIBUTE",
+            "TIME",
+            "STATUS",
+            "DESCRIPTION"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "semantic": {
+          "$ref": "#/$defs/semantic"
+        },
+        "physical": {
+          "$ref": "#/$defs/physical"
+        },
+        "valueMapping": {
+          "$ref": "#/$defs/valueMapping"
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "queryable": {
+          "type": "boolean"
+        },
+        "filterable": {
+          "type": "boolean"
+        },
+        "aggregatable": {
+          "type": "boolean"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "objectGrounding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primaryTable"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "primaryTable": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "primaryKey": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "property",
+            "column"
+          ],
+          "properties": {
+            "property": {
+              "$ref": "#/$defs/id"
+            },
+            "column": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "businessKey": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "property",
+            "column"
+          ],
+          "properties": {
+            "property": {
+              "$ref": "#/$defs/id"
+            },
+            "column": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        }
+      }
+    },
+    "objectRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "defaultFilter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expression"
+          ],
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "description": {
+              "type": "string"
+            }
+          }
+        },
+        "queryNotes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "objectType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name",
+        "domainId",
+        "properties",
+        "grounding"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "Object"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "type": "string"
+        },
+        "domainId": {
+          "$ref": "#/$defs/id"
+        },
+        "semantic": {
+          "$ref": "#/$defs/semantic"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/property"
+          },
+          "uniqueItems": true
+        },
+        "grounding": {
+          "$ref": "#/$defs/objectGrounding"
+        },
+        "rules": {
+          "$ref": "#/$defs/objectRules"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "relationEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objectId"
+      ],
+      "properties": {
+        "objectId": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "relationGrounding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "FOREIGN_KEY",
+            "BUSINESS_KEY",
+            "COLUMN_MAPPING",
+            "EXPRESSION"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/columnRef"
+        },
+        "target": {
+          "$ref": "#/$defs/columnRef"
+        },
+        "expression": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "FOREIGN_KEY",
+                  "BUSINESS_KEY",
+                  "COLUMN_MAPPING"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source",
+              "target"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "EXPRESSION"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "expression"
+            ]
+          }
+        }
+      ]
+    },
+    "columnRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "table",
+        "column"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "column": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "relationRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "joinNotes": {
+          "type": "string"
+        },
+        "queryNotes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "relationType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name",
+        "source",
+        "target",
+        "cardinality",
+        "grounding"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "Relation"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/relationEndpoint"
+        },
+        "target": {
+          "$ref": "#/$defs/relationEndpoint"
+        },
+        "cardinality": {
+          "type": "string",
+          "enum": [
+            "1:1",
+            "1:N",
+            "N:1",
+            "N:N"
+          ]
+        },
+        "semantic": {
+          "$ref": "#/$defs/semantic"
+        },
+        "grounding": {
+          "$ref": "#/$defs/relationGrounding"
+        },
+        "rules": {
+          "$ref": "#/$defs/relationRules"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "actionGrounding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "STATE_TRANSITION",
+            "FIELD_UPDATE",
+            "WORKFLOW",
+            "CUSTOM"
+          ]
+        },
+        "table": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "fromValue": {},
+        "toValue": {},
+        "expression": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "actionRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "actionType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "Action"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "description": {
+          "type": "string"
+        },
+        "domainId": {
+          "$ref": "#/$defs/id"
+        },
+        "semantic": {
+          "$ref": "#/$defs/semantic"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "grounding": {
+          "$ref": "#/$defs/actionGrounding"
+        },
+        "rules": {
+          "$ref": "#/$defs/actionRules"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    }
+  }
+}

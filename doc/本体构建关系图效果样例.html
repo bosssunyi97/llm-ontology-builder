@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MDTJ 本体关系图 - 对象·关系·行动</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.3.4/vue.global.prod.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; background: #f0f2f5; overflow: hidden; }
+#app { display: flex; height: 100vh; }
+
+/* Left panel - Legend & filter */
+.left-panel { width: 220px; background: #fff; border-right: 1px solid #e8e8e8; padding: 20px 16px; overflow-y: auto; flex-shrink: 0; }
+.left-panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #1a1a1a; }
+.legend-section { margin-bottom: 20px; }
+.legend-section h4 { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.legend-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; color: #555; }
+.legend-shape { width: 20px; height: 14px; flex-shrink: 0; }
+.legend-shape.rect { border-radius: 3px; border: 2px solid; }
+.legend-shape.diamond { transform: rotate(45deg); width: 12px; height: 12px; border: 2px solid; }
+.legend-shape.hex { clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); width: 18px; height: 14px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.filter-btn { display: block; width: 100%; padding: 6px 10px; margin-bottom: 4px; border: 1px solid #e8e8e8; border-radius: 6px; background: #fff; cursor: pointer; font-size: 12px; text-align: left; transition: all 0.15s; }
+.filter-btn:hover { border-color: #0033FF; color: #0033FF; }
+.filter-btn.active { background: #0033FF; color: #fff; border-color: #0033FF; }
+.filter-btn .count { float: right; opacity: 0.6; }
+
+/* Graph area */
+.graph-area { flex: 1; position: relative; background: #fafbfc; height: 100vh; overflow: hidden; }
+.graph-toolbar { position: absolute; top: 16px; left: 16px; z-index: 10; display: flex; gap: 6px; flex-wrap: wrap; }
+.tbtn { padding: 5px 12px; background: #fff; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 11px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all 0.15s; }
+.tbtn:hover { border-color: #0033FF; color: #0033FF; }
+.tbtn.active { background: #0033FF; color: #fff; border-color: #0033FF; }
+.graph-info { position: absolute; bottom: 16px; left: 16px; z-index: 10; background: rgba(255,255,255,0.95); padding: 6px 14px; border-radius: 6px; font-size: 11px; color: #888; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+#graph-svg { width: 100%; height: 100%; display: block; }
+
+/* Right detail panel */
+.right-panel { width: 300px; background: #fff; border-left: 1px solid #e8e8e8; overflow-y: auto; flex-shrink: 0; transition: width 0.2s; }
+.right-panel.collapsed { width: 0; }
+.detail-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: #ccc; font-size: 13px; }
+.detail-header { padding: 20px; border-bottom: 1px solid #f0f0f0; }
+.detail-header h3 { font-size: 16px; font-weight: 600; }
+.detail-header .en { font-size: 11px; color: #999; margin-top: 4px; font-family: 'SF Mono', Monaco, monospace; }
+.detail-header .type-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-top: 8px; }
+.detail-body { padding: 16px 20px; }
+.detail-body h4 { font-size: 12px; font-weight: 600; color: #666; margin-bottom: 8px; margin-top: 16px; }
+.detail-body h4:first-child { margin-top: 0; }
+.detail-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
+.detail-row .dl { color: #999; }
+.detail-row .dv { color: #333; font-weight: 500; max-width: 160px; text-align: right; }
+.rel-card { padding: 8px 10px; margin-bottom: 6px; background: #f8f9fa; border-radius: 6px; font-size: 12px; border-left: 3px solid #0033FF; }
+.rel-card .rel-path { font-weight: 500; color: #333; }
+.rel-card .rel-desc { font-size: 11px; color: #888; margin-top: 2px; }
+.action-card { padding: 8px 10px; margin-bottom: 6px; background: #fff7e6; border-radius: 6px; font-size: 12px; border-left: 3px solid #fa8c16; }
+.action-card .act-name { font-weight: 500; color: #333; }
+.action-card .act-desc { font-size: 11px; color: #888; margin-top: 2px; }
+
+/* SVG styles */
+.node-group { cursor: pointer; }
+.node-rect { transition: all 0.2s; }
+.node-group:hover .node-rect { filter: brightness(1.05); }
+.node-label-cn { font-size: 12px; font-weight: 600; fill: #1a1a1a; text-anchor: middle; pointer-events: none; }
+.node-label-en { font-size: 9px; fill: #888; text-anchor: middle; pointer-events: none; font-family: 'SF Mono', Monaco, monospace; }
+.link-line { stroke: #d0d0d0; stroke-width: 1.5; fill: none; }
+.link-line.highlighted { stroke: #fa8c16; stroke-width: 2.5; }
+.link-label { font-size: 10px; fill: #999; text-anchor: middle; }
+.link-label.highlighted { fill: #fa8c16; font-weight: 600; }
+.node-group.dimmed { opacity: 0.15; }
+.link-group.dimmed { opacity: 0.08; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="left-panel">
+    <h3>MDTJ 本体图谱</h3>
+    
+    <div class="legend-section">
+      <h4>节点类型</h4>
+      <div class="legend-item"><div class="legend-shape rect" style="background:#e6f0ff;border-color:#0033FF"></div> 对象类 (Object)</div>
+      <div class="legend-item"><div class="legend-shape diamond" style="background:#fff7e6;border-color:#fa8c16"></div> 关系类 (Relation)</div>
+      <div class="legend-item"><div class="legend-shape hex" style="background:#f6ffed"></div> 行动类 (Action)</div>
+    </div>
+
+    <div class="legend-section">
+      <h4>业务域</h4>
+      <button v-for="(color, name) in domainColors" :key="name" class="filter-btn" :class="{active: activeDomains.has(name)}" @click="toggleDomain(name)">
+        {{ name }} <span class="count">{{ domainNodeCount(name) }}</span>
+        <span class="legend-dot" :style="{background:color,float:'right',marginTop:'3px'}"></span>
+      </button>
+    </div>
+
+    <div class="legend-section">
+      <h4>快捷视图</h4>
+      <button class="filter-btn" :class="{active: preset==='all'}" @click="setPreset('all')">全部节点</button>
+      <button class="filter-btn" :class="{active: preset==='core'}" @click="setPreset('core')">核心链路</button>
+      <button class="filter-btn" :class="{active: preset==='objects'}" @click="setPreset('objects')">仅对象类</button>
+    </div>
+  </div>
+
+  <div class="graph-area">
+    <div class="graph-toolbar">
+      <button class="tbtn" @click="resetView">重置视图</button>
+      <button class="tbtn" @click="toggleLabels">{{ showLabels ? '隐藏' : '显示' }}关系标签</button>
+    </div>
+    <svg id="graph-svg"></svg>
+    <div class="graph-info">节点: {{ visibleNodes.length }} · 关系: {{ visibleLinks.length }} · 点击节点查看详情</div>
+  </div>
+
+  <div class="right-panel" :class="{collapsed: !selectedNode}">
+    <template v-if="selectedNode">
+      <div class="detail-header">
+        <h3>{{ selectedNode.cn }}</h3>
+        <div class="en">{{ selectedNode.en }}</div>
+        <span class="type-tag" :style="typeTagStyle(selectedNode.type)">{{ typeLabel(selectedNode.type) }}</span>
+      </div>
+      <div class="detail-body">
+        <div v-if="selectedNode.domain">
+          <h4>所属域</h4>
+          <div style="font-size:12px;color:#333">{{ selectedNode.domain }}</div>
+        </div>
+        <div v-if="selectedNode.table">
+          <h4>数据表</h4>
+          <div class="detail-row"><span class="dl">表名</span><span class="dv" style="font-family:monospace;font-size:11px">{{ selectedNode.table }}</span></div>
+          <div class="detail-row"><span class="dl">数据量</span><span class="dv">{{ selectedNode.rowCount?.toLocaleString() }} 行</span></div>
+          <div class="detail-row"><span class="dl">字段数</span><span class="dv">{{ selectedNode.colCount }}</span></div>
+          <div class="detail-row"><span class="dl">主键</span><span class="dv">{{ selectedNode.pk }}</span></div>
+        </div>
+        <div v-if="selectedNode.desc">
+          <h4>描述</h4>
+          <div style="font-size:12px;color:#555;line-height:1.6">{{ selectedNode.desc }}</div>
+        </div>
+        <div v-if="nodeRelations.length">
+          <h4>关联关系 ({{ nodeRelations.length }})</h4>
+          <div v-for="r in nodeRelations" :key="r.id" class="rel-card">
+            <div class="rel-path">{{ r.fromCn }} <span style="color:#fa8c16">──{{ r.label }}──▶</span> {{ r.toCn }}</div>
+            <div class="rel-desc">{{ r.desc }} · {{ r.cardinality }}</div>
+          </div>
+        </div>
+        <div v-if="nodeActions.length">
+          <h4>关联行动 ({{ nodeActions.length }})</h4>
+          <div v-for="a in nodeActions" :key="a.id" class="action-card">
+            <div class="act-name">{{ a.cn }}</div>
+            <div class="act-desc">{{ a.desc }}</div>
+          </div>
+        </div>
+      </div>
+    </template>
+    <div v-else class="detail-empty">点击节点查看详情</div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+// ========== ONTOLOGY DATA ==========
+const DOMAINS = {
+  '案事件管理': '#0033FF',
+  '当事人': '#13C2C2',
+  '调解': '#7B61FF',
+  '协议与履行': '#EB2F96',
+  '回访': '#52C41A',
+  '催督办': '#FA8C16',
+  '司法处置': '#F5222D',
+  '卷宗': '#2F54EB',
+  '信访': '#FA541C',
+  '12345热线': '#1890FF',
+  '基础配置': '#BFBFBF',
+};
+
+// 对象类
+const OBJECTS = [
+  { id:'case_event', cn:'案事件', en:'t_case_event', table:'t_case_event', domain:'案事件管理', rowCount:6447, colCount:48, pk:'ID', desc:'矛盾纠纷案事件主表，通过EVENT_CODE全局唯一标识，管理全生命周期', x:0, y:0 },
+  { id:'stat_wide', cn:'统计宽表', en:'stat_event_wide', table:'stat_event_wide', domain:'案事件管理', rowCount:10372, colCount:46, pk:'id', desc:'案事件统计汇总大宽表，包含纠纷类型、风险等级、冲突等级等维度', x:0, y:0 },
+  { id:'party', cn:'当事人', en:'t_case_party', table:'t_case_party', domain:'当事人', rowCount:12894, colCount:19, pk:'ID', desc:'案事件当事人，TYPE区分申请人(A)和被申请人(B)', x:0, y:0 },
+  { id:'agency', cn:'调解机构', en:'mediation_agency', table:'mediation_agency', domain:'调解', rowCount:350, colCount:12, pk:'ID', desc:'调解机构，通过PARENT_ID形成层级树形结构', x:0, y:0 },
+  { id:'mediation_record', cn:'调解记录', en:'t_case_mediation_record', table:'t_case_mediation_record', domain:'调解', rowCount:3200, colCount:16, pk:'ID', desc:'预约调解记录，包含调解时间、方式、地点、过程、结果', x:0, y:0 },
+  { id:'mediation_participant', cn:'调解参与人', en:'t_case_mediation_participant', table:'t_case_mediation_participant', domain:'调解', rowCount:5100, colCount:12, pk:'ID', desc:'每次调解的参与人信息', x:0, y:0 },
+  { id:'agreement', cn:'调解协议', en:'mediation_agreement', table:'mediation_agreement', domain:'协议与履行', rowCount:4200, colCount:14, pk:'ID', desc:'调解成功后签署的协议，可申请司法确认', x:0, y:0 },
+  { id:'performance', cn:'履行情况', en:'mediation_performance', table:'mediation_performance', domain:'协议与履行', rowCount:3800, colCount:10, pk:'ID', desc:'调解协议签署后的履行跟踪，含满意度评分', x:0, y:0 },
+  { id:'visit', cn:'回访记录', en:'mediation_visit_record', table:'mediation_visit_record', domain:'回访', rowCount:2100, colCount:15, pk:'ID', desc:'调解完成后的回访，含满意度评分和意见建议', x:0, y:0 },
+  { id:'supervise', cn:'催督办', en:'t_case_supervise', table:'t_case_supervise', domain:'催督办', rowCount:1800, colCount:24, pk:'ID', desc:'上级对下级的催办督办，需反馈形成闭环', x:0, y:0 },
+  { id:'supervise_result', cn:'督办反馈', en:'t_case_supervise_result', table:'t_case_supervise_result', domain:'催督办', rowCount:1200, colCount:11, pk:'ID', desc:'催督办的反馈结果', x:0, y:0 },
+  { id:'judicial', cn:'司法处置', en:'judicial_disposal', table:'judicial_disposal', domain:'司法处置', rowCount:800, colCount:30, pk:'ID', desc:'六条司法处置路径：仲裁、行政裁决、行政复议、诉讼、法律监督、信访三级处理', x:0, y:0 },
+  { id:'dossier', cn:'卷宗', en:'t_case_dossier', table:'t_case_dossier', domain:'卷宗', rowCount:1500, colCount:18, pk:'ID', desc:'案事件结案后的卷宗归档', x:0, y:0 },
+  { id:'petition', cn:'信访件', en:'third_petition_case', table:'third_petition_case', domain:'信访', rowCount:3200, colCount:30, pk:'id', desc:'第三方信访系统接入的信访件数据', x:0, y:0 },
+  { id:'petition_people', cn:'信访人', en:'third_petition_people', table:'third_petition_people', domain:'信访', rowCount:4800, colCount:14, pk:'id', desc:'信访件关联的信访人信息', x:0, y:0 },
+  { id:'hotline', cn:'12345热线', en:'data_12345_2026', table:'data_12345_2026', domain:'12345热线', rowCount:8500, colCount:13, pk:'id', desc:'12345市民热线数据提取要素', x:0, y:0 },
+  { id:'help_mediation', cn:'求助调解', en:'t_help_mediation', table:'t_help_mediation', domain:'调解', rowCount:1200, colCount:22, pk:'ID', desc:'群众主动发起的求助调解', x:0, y:0 },
+  { id:'dispute_type', cn:'纠纷类型', en:'t_case_dispute_type', table:'t_case_dispute_type', domain:'基础配置', rowCount:120, colCount:8, pk:'id', desc:'纠纷类型配置：大类→小类两级分类', x:0, y:0 },
+  { id:'conflict_level', cn:'冲突等级', en:'conflict_level_info', table:'conflict_level_info', domain:'基础配置', rowCount:5, colCount:4, pk:'id', desc:'冲突等级定义', x:0, y:0 },
+  { id:'process_trace', cn:'流程轨迹', en:'t_case_process', table:'t_case_process', domain:'案事件管理', rowCount:45000, colCount:25, pk:'ID', desc:'案事件全流程操作轨迹记录', x:0, y:0 },
+];
+
+// 关系类
+const RELATIONS = [
+  { id:'r1', cn:'包含当事人', en:'HAS_PARTY', from:'case_event', to:'party', cardinality:'1:N', desc:'一个案事件有多个当事人' },
+  { id:'r2', cn:'产生调解记录', en:'HAS_MEDIATION', from:'case_event', to:'mediation_record', cardinality:'1:N', desc:'一个案事件可有多次调解' },
+  { id:'r3', cn:'调解参与', en:'PARTICIPATE', from:'mediation_record', to:'mediation_participant', cardinality:'1:N', desc:'每次调解有多个参与人' },
+  { id:'r4', cn:'签署协议', en:'SIGN_AGREEMENT', from:'case_event', to:'agreement', cardinality:'1:N', desc:'调解成功后签署协议' },
+  { id:'r5', cn:'跟踪履行', en:'TRACK_PERFORMANCE', from:'agreement', to:'performance', cardinality:'1:1', desc:'协议签署后跟踪履行情况' },
+  { id:'r6', cn:'接受回访', en:'HAS_VISIT', from:'case_event', to:'visit', cardinality:'1:N', desc:'调解完成后进行回访' },
+  { id:'r7', cn:'被催督办', en:'SUPERVISED', from:'case_event', to:'supervise', cardinality:'1:N', desc:'案事件可被催督办' },
+  { id:'r8', cn:'督办反馈', en:'FEEDBACK', from:'supervise', to:'supervise_result', cardinality:'1:1', desc:'催督办后接收反馈' },
+  { id:'r9', cn:'进入司法处置', en:'JUDICIAL_PATH', from:'case_event', to:'judicial', cardinality:'1:1', desc:'案事件可进入六条司法处置路径之一' },
+  { id:'r10', cn:'归档为卷宗', en:'ARCHIVE', from:'case_event', to:'dossier', cardinality:'1:N', desc:'案事件结案后归档' },
+  { id:'r11', cn:'信访关联', en:'PETITION_LINK', from:'petition', to:'petition_people', cardinality:'1:N', desc:'信访件关联多个信访人' },
+  { id:'r12', cn:'热线转案事件', en:'HOTLINE_TO_CASE', from:'hotline', to:'case_event', cardinality:'N:1', desc:'12345热线数据可转化为案事件' },
+  { id:'r13', cn:'求助转案事件', en:'HELP_TO_CASE', from:'help_mediation', to:'case_event', cardinality:'N:1', desc:'求助调解可转化为正式案事件' },
+  { id:'r14', cn:'记录流程轨迹', en:'PROCESS_TRACE', from:'case_event', to:'process_trace', cardinality:'1:N', desc:'案事件的每次操作都记录轨迹' },
+  { id:'r15', cn:'汇总到统计', en:'AGGREGATE', from:'case_event', to:'stat_wide', cardinality:'1:1', desc:'案事件数据汇总到统计宽表' },
+  { id:'r16', cn:'引用纠纷类型', en:'REF_DISPUTE_TYPE', from:'case_event', to:'dispute_type', cardinality:'N:1', desc:'案事件引用纠纷类型配置' },
+  { id:'r17', cn:'引用冲突等级', en:'REF_CONFLICT_LEVEL', from:'case_event', to:'conflict_level', cardinality:'N:1', desc:'案事件引用冲突等级定义' },
+  { id:'r18', cn:'机构调解', en:'AGENCY_MEDIATES', from:'agency', to:'mediation_record', cardinality:'1:N', desc:'调解机构主持调解' },
+];
+
+// 行动类
+const ACTIONS = [
+  { id:'a1', cn:'登记案事件', en:'REGISTER_CASE', target:'case_event', desc:'创建新的矛盾纠纷案事件记录' },
+  { id:'a2', cn:'分配调解员', en:'ASSIGN_MEDIATOR', target:'case_event', desc:'为案事件分配调解员和调解机构' },
+  { id:'a3', cn:'预约调解', en:'SCHEDULE_MEDIATION', target:'mediation_record', desc:'预约调解时间和地点' },
+  { id:'a4', cn:'实施调解', en:'CONDUCT_MEDIATION', target:'mediation_record', desc:'执行调解过程并记录结果' },
+  { id:'a5', cn:'签署协议', en:'SIGN_AGREEMENT', target:'agreement', desc:'调解成功后双方签署调解协议' },
+  { id:'a6', cn:'申请司法确认', en:'APPLY_JUDICIAL_CONFIRM', target:'agreement', desc:'对调解协议申请法院司法确认' },
+  { id:'a7', cn:'跟踪履行', en:'TRACK_FULFILLMENT', target:'performance', desc:'跟踪调解协议的履行情况' },
+  { id:'a8', cn:'执行回访', en:'PERFORM_VISIT', target:'visit', desc:'对调解结果进行回访评价' },
+  { id:'a9', cn:'发起催督办', en:'ISSUE_SUPERVISION', target:'supervise', desc:'对超期案件发起催办督办' },
+  { id:'a10', cn:'反馈督办', en:'FEEDBACK_SUPERVISION', target:'supervise_result', desc:'接收部门反馈督办处理结果' },
+  { id:'a11', cn:'转司法处置', en:'TRANSFER_JUDICIAL', target:'judicial', desc:'调解失败后转入仲裁/诉讼等司法路径' },
+  { id:'a12', cn:'归档卷宗', en:'ARCHIVE_DOSSIER', target:'dossier', desc:'结案后将案件材料归档为卷宗' },
+  { id:'a13', cn:'录入信访', en:'RECORD_PETITION', target:'petition', desc:'从信访系统录入信访件数据' },
+  { id:'a14', cn:'导入热线数据', en:'IMPORT_HOTLINE', target:'hotline', desc:'从12345热线系统导入数据' },
+];
+
+// ========== APP ==========
+createApp({
+  setup() {
+    const selectedNode = ref(null);
+    const activeDomains = ref(new Set(Object.keys(DOMAINS)));
+    const preset = ref('all');
+    const showLabels = ref(true);
+    let sim = null, svgEl = null, g = null, zoomBehavior = null;
+
+    const domainColors = ref(DOMAINS);
+
+    function domainNodeCount(name) {
+      return OBJECTS.filter(o => o.domain === name).length;
+    }
+
+    function toggleDomain(name) {
+      const s = new Set(activeDomains.value);
+      if (s.has(name)) s.delete(name); else s.add(name);
+      activeDomains.value = s;
+      preset.value = 'custom';
+      nextTick(() => render());
+    }
+
+    function setPreset(p) {
+      preset.value = p;
+      if (p === 'all') {
+        activeDomains.value = new Set(Object.keys(DOMAINS));
+      } else if (p === 'core') {
+        activeDomains.value = new Set(['案事件管理','当事人','调解','协议与履行','回访','催督办','司法处置','卷宗']);
+      } else if (p === 'objects') {
+        activeDomains.value = new Set(Object.keys(DOMAINS));
+      }
+      nextTick(() => render());
+    }
+
+    function typeTagStyle(type) {
+      const styles = {
+        object: { background: '#e6f0ff', color: '#0033FF' },
+        relation: { background: '#fff7e6', color: '#fa8c16' },
+        action: { background: '#f6ffed', color: '#52c41a' },
+      };
+      return styles[type] || {};
+    }
+
+    function typeLabel(type) {
+      return { object: '对象类', relation: '关系类', action: '行动类' }[type] || type;
+    }
+
+    const visibleNodes = computed(() => {
+      let nodes = [];
+      if (preset.value === 'objects') {
+        nodes = OBJECTS.filter(o => activeDomains.value.has(o.domain)).map(o => ({ ...o, type: 'object' }));
+      } else {
+        const objNodes = OBJECTS.filter(o => activeDomains.value.has(o.domain)).map(o => ({ ...o, type: 'object' }));
+        const objIds = new Set(objNodes.map(n => n.id));
+        const relNodes = RELATIONS.filter(r => objIds.has(r.from) && objIds.has(r.to)).map(r => ({
+          id: r.id, cn: r.cn, en: r.en, type: 'relation', domain: '', desc: r.desc
+        }));
+        const actNodes = ACTIONS.filter(a => objIds.has(a.target)).map(a => ({
+          id: a.id, cn: a.cn, en: a.en, type: 'action', domain: '', desc: a.desc
+        }));
+        nodes = [...objNodes, ...relNodes, ...actNodes];
+      }
+      return nodes;
+    });
+
+    const visibleLinks = computed(() => {
+      const nodeIds = new Set(visibleNodes.value.map(n => n.id));
+      const links = [];
+      RELATIONS.forEach(r => {
+        if (nodeIds.has(r.from) && nodeIds.has(r.to)) {
+          links.push({ id: r.id, source: r.from, target: r.to, label: r.cn, highlighted: false });
+        }
+      });
+      ACTIONS.forEach(a => {
+        if (nodeIds.has(a.target)) {
+          links.push({ id: a.id + '_link', source: a.target, target: a.id, label: a.cn, isAction: true, highlighted: false });
+        }
+      });
+      return links;
+    });
+
+    const nodeRelations = computed(() => {
+      if (!selectedNode.value) return [];
+      const nid = selectedNode.value.id;
+      return RELATIONS.filter(r => r.from === nid || r.to === nid).map(r => ({
+        id: r.id,
+        fromCn: OBJECTS.find(o => o.id === r.from)?.cn || r.from,
+        toCn: OBJECTS.find(o => o.id === r.to)?.cn || r.to,
+        label: r.cn,
+        desc: r.desc,
+        cardinality: r.cardinality,
+      }));
+    });
+
+    const nodeActions = computed(() => {
+      if (!selectedNode.value) return [];
+      const nid = selectedNode.value.id;
+      return ACTIONS.filter(a => a.target === nid).map(a => ({
+        id: a.id, cn: a.cn, desc: a.desc
+      }));
+    });
+
+    function render() {
+      const svgNode = document.getElementById('graph-svg');
+      const parent = svgNode?.parentElement;
+      if (!svgNode || !parent) return;
+      d3.select('#graph-svg').selectAll('*').remove();
+      
+      const W = parent.clientWidth;
+      const H = parent.clientHeight;
+      svgNode.setAttribute('width', W);
+      svgNode.setAttribute('height', H);
+
+      zoomBehavior = d3.zoom().scaleExtent([0.2, 4]).on('zoom', e => g.attr('transform', e.transform));
+      svgEl = d3.select('#graph-svg').call(zoomBehavior);
+      g = svgEl.append('g');
+
+      // Arrow markers
+      const defs = g.append('defs');
+      defs.append('marker').attr('id','arrow').attr('viewBox','0 -5 10 10')
+        .attr('refX',10).attr('refY',0).attr('markerWidth',5).attr('markerHeight',5).attr('orient','auto')
+        .append('path').attr('d','M0,-4L10,0L0,4').attr('fill','#bbb');
+      defs.append('marker').attr('id','arrow-hl').attr('viewBox','0 -5 10 10')
+        .attr('refX',10).attr('refY',0).attr('markerWidth',5).attr('markerHeight',5).attr('orient','auto')
+        .append('path').attr('d','M0,-4L10,0L0,4').attr('fill','#fa8c16');
+
+      const nodes = visibleNodes.value.map(d => ({...d}));
+      const nodeMap = new Map(nodes.map(n => [n.id, n]));
+      const links = visibleLinks.value.map(l => ({...l}));
+
+      // Force simulation
+      sim = d3.forceSimulation(nodes)
+        .force('link', d3.forceLink(links).id(d => d.id).distance(d => d.isAction ? 80 : 160).strength(0.5))
+        .force('charge', d3.forceManyBody().strength(d => d.type === 'object' ? -600 : -200))
+        .force('center', d3.forceCenter(W/2, H/2))
+        .force('collision', d3.forceCollide().radius(d => d.type === 'object' ? 55 : 30))
+        .force('x', d3.forceX(W/2).strength(0.03))
+        .force('y', d3.forceY(H/2).strength(0.03));
+
+      // Links
+      const linkG = g.append('g').selectAll('g').data(links).enter().append('g').attr('class', 'link-group');
+      linkG.append('line').attr('class', 'link-line')
+        .attr('marker-end', d => d.isAction ? 'url(#arrow)' : 'url(#arrow)')
+        .attr('stroke-dasharray', d => d.isAction ? '4,3' : 'none');
+      linkG.append('text').attr('class', 'link-label')
+        .attr('dy', -6).text(d => showLabels.value ? d.label : '');
+
+      // Nodes
+      const nodeG = g.append('g').selectAll('g').data(nodes).enter().append('g').attr('class', 'node-group')
+        .call(d3.drag().on('start', ds).on('drag', dd).on('end', de));
+
+      // Draw shapes based on type
+      nodeG.each(function(d) {
+        const el = d3.select(this);
+        if (d.type === 'object') {
+          const w = 110, h = 44, r = 8;
+          el.append('rect').attr('class','node-rect')
+            .attr('width', w).attr('height', h).attr('rx', r).attr('ry', r)
+            .attr('x', -w/2).attr('y', -h/2)
+            .attr('fill', '#fff').attr('stroke', DOMAINS[d.domain] || '#0033FF').attr('stroke-width', 2);
+          el.append('text').attr('class','node-label-cn').attr('dy', -4).text(d.cn);
+          el.append('text').attr('class','node-label-en').attr('dy', 12).text(d.en.length > 18 ? d.en.slice(0,18)+'…' : d.en);
+        } else if (d.type === 'relation') {
+          const s = 10;
+          el.append('rect').attr('class','node-rect')
+            .attr('width', s*2).attr('height', s*2).attr('rx', 3)
+            .attr('x', -s).attr('y', -s)
+            .attr('transform', 'rotate(45)')
+            .attr('fill', '#fff7e6').attr('stroke', '#fa8c16').attr('stroke-width', 1.5);
+          el.append('text').attr('class','node-label-cn').attr('dy', 22).attr('font-size', 9).text(d.cn);
+        } else if (d.type === 'action') {
+          const w = 16, h = 12;
+          const pts = `${-w/2},0 ${-w/4},${-h/2} ${w/4},${-h/2} ${w/2},0 ${w/4},${h/2} ${-w/4},${h/2}`;
+          el.append('polygon').attr('class','node-rect')
+            .attr('points', pts)
+            .attr('fill', '#f6ffed').attr('stroke', '#52c41a').attr('stroke-width', 1.5);
+          el.append('text').attr('class','node-label-cn').attr('dy', 20).attr('font-size', 9).text(d.cn);
+        }
+      });
+
+      // Interactions
+      nodeG.on('click', (e, d) => {
+        e.stopPropagation();
+        // Highlight connected
+        const connected = new Set([d.id]);
+        links.forEach(l => {
+          const sid = typeof l.source === 'object' ? l.source.id : l.source;
+          const tid = typeof l.target === 'object' ? l.target.id : l.target;
+          if (sid === d.id) connected.add(tid);
+          if (tid === d.id) connected.add(sid);
+        });
+        nodeG.classed('dimmed', n => !connected.has(n.id));
+        linkG.classed('dimmed', l => {
+          const sid = typeof l.source === 'object' ? l.source.id : l.source;
+          const tid = typeof l.target === 'object' ? l.target.id : l.target;
+          return !(sid === d.id || tid === d.id);
+        });
+        linkG.select('line').classed('highlighted', l => {
+          const sid = typeof l.source === 'object' ? l.source.id : l.source;
+          const tid = typeof l.target === 'object' ? l.target.id : l.target;
+          return sid === d.id || tid === d.id;
+        });
+        linkG.select('text').classed('highlighted', l => {
+          const sid = typeof l.source === 'object' ? l.source.id : l.source;
+          const tid = typeof l.target === 'object' ? l.target.id : l.target;
+          return sid === d.id || tid === d.id;
+        });
+        selectedNode.value = d;
+      });
+
+      svgEl.on('click', () => {
+        nodeG.classed('dimmed', false);
+        linkG.classed('dimmed', false);
+        linkG.select('line').classed('highlighted', false);
+        linkG.select('text').classed('highlighted', false);
+        selectedNode.value = null;
+      });
+
+      sim.on('tick', () => {
+        linkG.select('line')
+          .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+          .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+        linkG.select('text')
+          .attr('x', d => (d.source.x + d.target.x) / 2)
+          .attr('y', d => (d.source.y + d.target.y) / 2);
+        nodeG.attr('transform', d => `translate(${d.x},${d.y})`);
+      });
+
+      function ds(e, d) { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; }
+      function dd(e, d) { d.fx = e.x; d.fy = e.y; }
+      function de(e, d) { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }
+    }
+
+    function resetView() {
+      d3.select('#graph-svg').transition().duration(500).call(zoomBehavior.transform, d3.zoomIdentity);
+    }
+
+    function toggleLabels() {
+      showLabels.value = !showLabels.value;
+      nextTick(() => render());
+    }
+
+    onMounted(() => { nextTick(() => render()); });
+    window.addEventListener('resize', () => { nextTick(() => render()); });
+
+    return {
+      selectedNode, activeDomains, preset, showLabels, domainColors, domainNodeCount,
+      toggleDomain, setPreset, typeTagStyle, typeLabel,
+      visibleNodes, visibleLinks, nodeRelations, nodeActions,
+      resetView, toggleLabels,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

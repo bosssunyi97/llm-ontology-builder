@@ -1,0 +1,5 @@
+---
+description: 本项目模块归属约定。AI/Agent/Skill 相关代码必须放在指定包路径。
+alwaysApply: true
+---
+1.AI、Agent + skill 提示词的功能都在 com.cmict.dbapi.agent 中写

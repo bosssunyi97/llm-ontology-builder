@@ -1,0 +1,36 @@
+---
+description: Spring AI + LangGraph4j Plan-and-Execute 开发约束（Java 21、三节点图、多轮 threadId、流式对话）。实现或修改 Agent 时必须遵循；完整规范见 skill plan-execute-agent。
+alwaysApply: true
+---
+
+# Agent 开发硬约束
+
+## 技术栈（勿替换）
+
+- Java **21**、Spring Boot **4.x**、Spring AI、**LangGraph4j**（spring-ai 集成）
+- 持久化：redis + mysql + mybatis-plus
+- 模型：OpenAI 兼容接口（可配 base-url）
+- **禁止** LangChain4j 主编排；**禁止**再引入另一套 Agent 框架
+- 对话接口默认 **流式输出**
+
+## 图拓扑（必须一致）
+
+`START → planner → executor → replanner`；`response` 非空 → END，否则回 executor。
+
+- **Planner**：只拆步骤，不执行、不写最终回答
+- **Executor**：只做 `plan[0]`，追加 pastSteps，弹出首步
+- **Replanner**：`continue` 更新 plan，或 `finish` 写 response
+- **禁止**省略 Replanner；**禁止**用纯 ReAct 单节点冒充
+
+## 多轮与上下文
+
+- Checkpointer + `threadId`（开发阶段 MemorySaver）
+- 滑动窗口 + 可选摘要；禁止整段历史无截断送进 LLM
+
+## 代码位置
+
+AI / Agent / Skill 相关功能写在 `com.cmict.dbapi.agent`。
+
+## 完整规范
+
+实现细节、Prompt、API、依赖与实现顺序：使用技能 **plan-execute-agent**（见 `.cursor/skills/plan-execute-agent/reference.md`）。
