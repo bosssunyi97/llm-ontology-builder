@@ -84,7 +84,7 @@
             label="创建时间"
             show-overflow-tooltip
           />
-          <el-table-column fixed="right" label="操作" width="320">
+          <el-table-column fixed="right" label="操作" width="400">
             <template slot-scope="scope">
               <el-button
                 type="text"
@@ -106,6 +106,13 @@
                 @click="handleTest(scope.row)"
               >
                 连通测试
+              </el-button>
+              <el-button
+                type="text"
+                size="mini"
+                @click="handleScan(scope.row)"
+              >
+                扫描数据源
               </el-button>
               <el-button
                 type="text"
@@ -341,6 +348,13 @@ export default {
         // eslint-disable-next-line no-console
         console.error("删除失败，请稍后重试", e);
       }
+    },
+
+    handleScan(row) {
+      this.$router.push({
+        path: "/dataSource/scan",
+        query: { dsId: row.id, dsName: row.dsName }
+      });
     },
 
     // 连通测试（按数据源 id）

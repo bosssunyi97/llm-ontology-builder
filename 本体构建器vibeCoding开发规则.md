@@ -7,8 +7,6 @@
 # Spring AI + LangGraph4j · Plan-and-Execute + 多轮对话
 # 开箱即用 · Java 21
 
-> 把本文件丢给 Cursor / Claude / Windsurf / Trae 等，直接说：
-> 「按 VIBE_CODING.md 从零实现完整可运行项目」
 > 要求：一次生成可编译、可启动、可用 curl 验证的代码。
 
 ---

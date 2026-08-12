@@ -79,3 +79,78 @@ export function connectivityTest(data) {
     data
   });
 }
+
+// 扫描数据源对象
+export function scanDataSourceObjectApi(data) {
+  return request({
+    url: "/datasource/object/scan",
+    method: "post",
+    timeout: 600000,
+    data
+  });
+}
+
+// 异步扫描（立即返回 taskId）
+export function scanDataSourceObjectAsyncApi(data) {
+  return request({
+    url: "/datasource/object/scan/async",
+    method: "post",
+    timeout: 60000,
+    data
+  });
+}
+
+// 查询扫描进度
+export function getDataSourceObjectScanProgressApi(params) {
+  return request({
+    url: "/datasource/object/scan/progress",
+    method: "get",
+    timeout: 30000,
+    params
+  });
+}
+
+// 清空数据源扫描结果
+export function clearDataSourceObjectApi(data) {
+  return request({
+    url: "/datasource/object/clear",
+    method: "post",
+    data
+  });
+}
+
+// 分页查询数据源对象
+export function pageDataSourceObjectApi(params) {
+  return request({
+    url: "/datasource/object/page",
+    method: "get",
+    params
+  });
+}
+
+// 获取数据源对象详情
+export function getDataSourceObjectDetailApi(params) {
+  return request({
+    url: "/datasource/object/detail",
+    method: "get",
+    params
+  });
+}
+
+// 更新数据源对象
+export function updateDataSourceObjectApi(data) {
+  return request({
+    url: "/datasource/object/update",
+    method: "post",
+    data
+  });
+}
+
+// 更新数据源对象属性
+export function updateDataSourceObjectPropertyApi(data) {
+  return request({
+    url: "/datasource/object/property/update",
+    method: "post",
+    data
+  });
+}

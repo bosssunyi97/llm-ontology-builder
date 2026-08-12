@@ -161,6 +161,20 @@ export const dynamicRoutes = [
         meta: { title: '修改生成配置', activeMenu: '/tool/gen' }
       }
     ]
+  },
+  {
+    path: '/dataSource',
+    component: Layout,
+    hidden: true,
+    permissions: ['*:*:*', 'dbapi_datasource', 'dbapi_datasource_edit'],
+    children: [
+      {
+        path: 'scan',
+        component: () => import('@/views/metricsplatform/dataSource/scan/index'),
+        name: 'DataSourceScan',
+        meta: { title: '扫描数据源', activeMenu: '/dataSource/dataSourceManage' }
+      }
+    ]
   }
 ]
 
