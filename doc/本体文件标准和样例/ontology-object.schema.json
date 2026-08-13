@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/ontology/object.schema.json",
+  "title": "Ontology Object Schema",
+  "description": "单个Object对象级完整本体Schema，可独立提供给LLM用于业务理解、Text-to-SQL和本体局部更新。",
+  "type": "object",
+
+  "required": [
+    "ontologyVersion",
+    "object"
+  ],
+
+  "properties": {
+
+    "ontologyVersion": {
+      "type": "string"
+    },
+
+    "object": {
+      "$ref": "#/$defs/object"
+    },
+
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      }
+    },
+
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+
+    "dataProfile": {
+      "$ref": "#/$defs/dataProfile"
+    }
+  },
+
+  "$defs": {
+
+    "object": {
+      "type": "object",
+
+      "required": [
+        "id",
+        "type",
+        "name",
+        "domainId",
+        "grounding",
+        "properties"
+      ],
+
+      "properties": {
+
+        "id": {
+          "type": "string"
+        },
+
+        "type": {
+          "const": "Object"
+        },
+
+        "name": {
+          "type": "string"
+        },
+
+        "domainId": {
+          "type": "string"
+        },
+
+        "description": {
+          "type": "string"
+        },
+
+        "semantic": {
+          "$ref": "#/$defs/semantic"
+        },
+
+        "grounding": {
+          "$ref": "#/$defs/grounding"
+        },
+
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/property"
+          }
+        },
+
+        "rules": {
+          "$ref": "#/$defs/rules"
+        }
+      }
+    },
+
+    "property": {
+      "type": "object",
+
+      "required": [
+        "id",
+        "name",
+        "role",
+        "physical"
+      ],
+
+      "properties": {
+
+        "id": {
+          "type": "string"
+        },
+
+        "name": {
+          "type": "string"
+        },
+
+        "role": {
+          "type": "string",
+          "enum": [
+            "IDENTIFIER",
+            "BUSINESS_KEY",
+            "ATTRIBUTE",
+            "DIMENSION",
+            "MEASURE",
+            "TIME",
+            "STATUS"
+          ]
+        },
+
+        "semantic": {
+          "$ref": "#/$defs/semantic"
+        },
+
+        "valueMapping": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+
+        "physical": {
+          "$ref": "#/$defs/physical"
+        },
+
+        "constraints": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+
+    "semantic": {
+      "type": "object",
+
+      "properties": {
+        "businessDefinition": {
+          "type": "string"
+        },
+
+        "description": {
+          "type": "string"
+        },
+
+        "synonyms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+
+    "grounding": {
+      "type": "object",
+
+      "required": [
+        "schema",
+        "primaryTable"
+      ],
+
+      "properties": {
+
+        "schema": {
+          "type": "string"
+        },
+
+        "primaryTable": {
+          "type": "string"
+        },
+
+        "primaryKey": {
+          "$ref": "#/$defs/key"
+        },
+
+        "businessKey": {
+          "$ref": "#/$defs/key"
+        }
+      }
+    },
+
+    "key": {
+      "type": "object",
+
+      "required": [
+        "property",
+        "column"
+      ],
+
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+
+        "column": {
+          "type": "string"
+        }
+      }
+    },
+
+    "physical": {
+      "type": "object",
+
+      "required": [
+        "table",
+        "column",
+        "dataType"
+      ],
+
+      "properties": {
+
+        "table": {
+          "type": "string"
+        },
+
+        "column": {
+          "type": "string"
+        },
+
+        "dataType": {
+          "type": "string"
+        },
+
+        "length": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+
+        "precision": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+
+        "scale": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+
+        "nullable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+
+        "autoIncrement": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+
+    "rules": {
+      "type": "object",
+
+      "properties": {
+        "defaultFilter": {
+          "type": "string"
+        },
+
+        "deletedField": {
+          "type": "string"
+        },
+
+        "deletedValue": {
+          "type": "string"
+        }
+      }
+    },
+
+    "relation": {
+      "type": "object",
+
+      "required": [
+        "id",
+        "type",
+        "name",
+        "targetObject"
+      ],
+
+      "properties": {
+
+        "id": {
+          "type": "string"
+        },
+
+        "type": {
+          "const": "Relation"
+        },
+
+        "name": {
+          "type": "string"
+        },
+
+        "description": {
+          "type": "string"
+        },
+
+        "targetObject": {
+          "type": "object",
+
+          "required": [
+            "objectId"
+          ],
+
+          "properties": {
+            "objectId": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+
+        "cardinality": {
+          "type": "string",
+          "enum": [
+            "1:1",
+            "1:N",
+            "N:1",
+            "N:N"
+          ]
+        },
+
+        "grounding": {
+          "$ref": "#/$defs/relationGrounding"
+        }
+      }
+    },
+
+    "relationGrounding": {
+      "type": "object",
+
+      "properties": {
+
+        "type": {
+          "type": "string"
+        },
+
+        "source": {
+          "$ref": "#/$defs/columnRef"
+        },
+
+        "target": {
+          "$ref": "#/$defs/columnRef"
+        }
+      }
+    },
+
+    "columnRef": {
+      "type": "object",
+
+      "required": [
+        "table",
+        "column"
+      ],
+
+      "properties": {
+
+        "table": {
+          "type": "string"
+        },
+
+        "column": {
+          "type": "string"
+        }
+      }
+    },
+
+    "action": {
+      "type": "object",
+
+      "required": [
+        "id",
+        "type",
+        "name"
+      ],
+
+      "properties": {
+
+        "id": {
+          "type": "string"
+        },
+
+        "type": {
+          "const": "Action"
+        },
+
+        "name": {
+          "type": "string"
+        },
+
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+
+    "dataProfile": {
+      "type": "object",
+
+      "properties": {
+
+        "sampleRows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+
+        "statistics": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

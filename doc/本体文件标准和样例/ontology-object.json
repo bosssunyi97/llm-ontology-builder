@@ -1,0 +1,450 @@
+{
+  "ontologyVersion": "1.0",
+
+  "object": {
+    "id": "CaseEvent",
+    "type": "Object",
+    "name": "案事件",
+    "domainId": "case_management",
+
+    "description": "矛盾纠纷业务中的核心事件对象，表示一件具体发生、登记并进入调解流程的矛盾纠纷事件。",
+
+    "semantic": {
+      "businessDefinition": "案事件是矛盾纠纷调解业务中的核心业务对象，用于描述纠纷事项、发生地点、风险等级、责任单位、处理状态及相关人员等信息。",
+      "synonyms": [
+        "案件",
+        "案子",
+        "纠纷",
+        "矛盾纠纷",
+        "事件"
+      ]
+    },
+
+    "grounding": {
+      "schema": "mdtj",
+      "primaryTable": "t_case_event",
+
+      "primaryKey": {
+        "property": "id",
+        "column": "ID"
+      },
+
+      "businessKey": {
+        "property": "event_code",
+        "column": "EVENT_CODE"
+      }
+    },
+
+    "properties": [
+
+      {
+        "id": "id",
+        "name": "主键ID",
+        "role": "IDENTIFIER",
+
+        "semantic": {
+          "description": "数据库记录唯一标识。",
+          "synonyms": [
+            "ID",
+            "主键"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "ID",
+          "dataType": "bigint",
+          "nullable": false,
+          "autoIncrement": true
+        }
+      },
+
+      {
+        "id": "event_code",
+        "name": "事件编码",
+        "role": "BUSINESS_KEY",
+
+        "semantic": {
+          "description": "案事件的业务唯一编码，用于关联当事人、调解协议等业务数据。",
+          "synonyms": [
+            "案件编号",
+            "案件编码",
+            "事件编号",
+            "事件CODE"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "EVENT_CODE",
+          "dataType": "varchar",
+          "length": 64,
+          "nullable": false
+        },
+
+        "constraints": {
+          "unique": true
+        }
+      },
+
+      {
+        "id": "dispute_name",
+        "name": "纠纷名称",
+        "role": "ATTRIBUTE",
+
+        "semantic": {
+          "description": "描述当前案事件的名称或具体纠纷事项。",
+          "synonyms": [
+            "案件名称",
+            "纠纷事项",
+            "案件事项"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "DISPUTE_NAME",
+          "dataType": "varchar",
+          "length": 255,
+          "nullable": true
+        }
+      },
+
+      {
+        "id": "dispute_class",
+        "name": "纠纷类型大类",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件所属的纠纷类型大类。",
+          "synonyms": [
+            "纠纷大类",
+            "案件类型大类"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "DISPUTE_CLASS",
+          "dataType": "varchar",
+          "length": 100
+        }
+      },
+
+      {
+        "id": "dispute_type",
+        "name": "纠纷类型",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件具体的纠纷类型，通常保存字典编码。",
+          "synonyms": [
+            "纠纷类别",
+            "案件类型"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "DISPUTE_TYPE",
+          "dataType": "varchar",
+          "length": 100
+        }
+      },
+
+      {
+        "id": "risk_level",
+        "name": "风险等级",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件当前风险等级，用于风险研判和统计分析。",
+          "synonyms": [
+            "风险级别",
+            "案件风险等级",
+            "风险颜色"
+          ]
+        },
+
+        "valueMapping": {
+          "BLUE": "蓝色",
+          "YELLOW": "黄色",
+          "ORANGE": "橙色",
+          "RED": "红色"
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "RISK_LEVEL",
+          "dataType": "varchar",
+          "length": 10
+        }
+      },
+
+      {
+        "id": "conflict_level",
+        "name": "纠纷等级",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "用于描述纠纷复杂程度。",
+          "synonyms": [
+            "纠纷复杂程度",
+            "案件复杂程度"
+          ]
+        },
+
+        "valueMapping": {
+          "simple": "简单",
+          "normal": "一般",
+          "complex": "复杂"
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "CONFLICT_LEVEL",
+          "dataType": "varchar",
+          "length": 10
+        }
+      },
+
+      {
+        "id": "province_name",
+        "name": "省",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件所属省份。"
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "PROVINCE_NAME",
+          "dataType": "varchar",
+          "length": 100
+        }
+      },
+
+      {
+        "id": "city_name",
+        "name": "市",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件所属地级市。",
+          "synonyms": [
+            "城市",
+            "所属市"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "CITY_NAME",
+          "dataType": "varchar",
+          "length": 100
+        }
+      },
+
+      {
+        "id": "county_name",
+        "name": "区县",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件所属区县。",
+          "synonyms": [
+            "县",
+            "区",
+            "所属区县"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "COUNTY_NAME",
+          "dataType": "varchar",
+          "length": 100
+        }
+      },
+
+      {
+        "id": "dispute_time",
+        "name": "纠纷发生时间",
+        "role": "TIME",
+
+        "semantic": {
+          "description": "实际发生矛盾纠纷的时间。",
+          "synonyms": [
+            "案件发生时间",
+            "纠纷时间",
+            "发生时间"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "DISPUTE_TIME",
+          "dataType": "datetime"
+        }
+      },
+
+      {
+        "id": "status",
+        "name": "当前状态",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "案事件当前办理状态。",
+          "synonyms": [
+            "案件状态",
+            "处理状态"
+          ]
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "STATUS",
+          "dataType": "varchar",
+          "length": 32
+        }
+      },
+
+      {
+        "id": "party_num",
+        "name": "纠纷人数",
+        "role": "MEASURE",
+
+        "semantic": {
+          "description": "案事件涉及的当事人人数。"
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "PARTY_NUM",
+          "dataType": "varchar",
+          "length": 50
+        }
+      },
+
+      {
+        "id": "area_name",
+        "name": "地区全称",
+        "role": "DIMENSION",
+
+        "semantic": {
+          "description": "用于展示的完整行政区域名称，例如河北省/秦皇岛市/昌黎县/北港镇。"
+        },
+
+        "physical": {
+          "table": "t_case_event",
+          "column": "AREA_NAME",
+          "dataType": "varchar",
+          "length": 50
+        }
+      }
+    ],
+
+    "rules": {
+      "defaultFilter": "DEL_FLAG = '0'",
+      "deletedField": "DEL_FLAG",
+      "deletedValue": "1"
+    }
+  },
+
+  "relations": [
+    {
+      "id": "CaseEvent_has_CaseParty",
+      "type": "Relation",
+      "name": "涉及当事人",
+      "description": "一个案事件可以涉及一个或多个当事人。",
+
+      "targetObject": {
+        "objectId": "CaseParty",
+        "name": "案事件当事人"
+      },
+
+      "cardinality": "1:N",
+
+      "grounding": {
+        "type": "BUSINESS_KEY",
+
+        "source": {
+          "table": "t_case_event",
+          "column": "EVENT_CODE"
+        },
+
+        "target": {
+          "table": "t_case_party",
+          "column": "EVENT_CODE"
+        }
+      }
+    },
+
+    {
+      "id": "CaseEvent_has_MediationAgreement",
+      "type": "Relation",
+      "name": "形成调解协议",
+      "description": "案事件经过调解后形成调解协议。",
+
+      "targetObject": {
+        "objectId": "MediationAgreement",
+        "name": "调解协议"
+      },
+
+      "cardinality": "1:N",
+
+      "grounding": {
+        "type": "BUSINESS_KEY",
+
+        "source": {
+          "table": "t_case_event",
+          "column": "EVENT_CODE"
+        },
+
+        "target": {
+          "table": "mediation_agreement",
+          "column": "EVENT_CODE"
+        }
+      }
+    }
+  ],
+
+  "actions": [
+    {
+      "id": "register_case_event",
+      "type": "Action",
+      "name": "登记案事件",
+      "description": "创建并登记一件新的矛盾纠纷案事件。"
+    },
+
+    {
+      "id": "mediate_case",
+      "type": "Action",
+      "name": "调解案事件",
+      "description": "对案事件进行调解处理。"
+    }
+  ],
+
+  "dataProfile": {
+    "sampleRows": [
+      {
+        "EVENT_CODE": "XX130322202606110012",
+        "DISPUTE_NAME": "赵曼的其他",
+        "DISPUTE_CLASS": "01",
+        "DISPUTE_TYPE": "0199",
+        "PROVINCE_NAME": "河北省",
+        "CITY_NAME": "秦皇岛市",
+        "COUNTY_NAME": "昌黎县",
+        "RISK_LEVEL": "BLUE",
+        "CONFLICT_LEVEL": "simple",
+        "STATUS": "ARCHIVED",
+        "PARTY_NUM": "1"
+      }
+    ],
+
+    "statistics": {
+      "estimatedRowCount": 73256
+    }
+  }
+}

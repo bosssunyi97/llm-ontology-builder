@@ -1,0 +1,1 @@
+export { getOntologyMacro } from "../api";

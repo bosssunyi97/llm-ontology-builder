@@ -1,0 +1,19 @@
+package com.cmict.ontology.service;
+
+import com.cmict.ontology.model.dto.OntologyDeleteDTO;
+import com.cmict.ontology.model.vo.OntologyDetailVO;
+import com.cmict.ontology.model.vo.OntologyExistsVO;
+
+public interface IOntologyService {
+
+    OntologyExistsVO exists(String dsId);
+
+    OntologyDetailVO getDetail(String dsId);
+
+    Object getMacroJson(String dsId);
+
+    boolean deleteByDsId(OntologyDeleteDTO dto);
+
+    /** 持久化生成结果（宏观 + 微观） */
+    String persistGeneratedOntology(String dsId, Long modelId, String ontologyJson);
+}

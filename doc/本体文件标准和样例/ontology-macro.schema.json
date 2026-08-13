@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/ontology/macro.schema.json",
+  "title": "Ontology Macro Schema",
+  "description": "数据源级宏观业务本体Schema，用于描述Object、Relation、Action及Domain之间的全局关系。",
+  "type": "object",
+
+  "required": [
+    "ontologyVersion",
+    "metadata",
+    "domains",
+    "objects",
+    "relations",
+    "actions"
+  ],
+
+  "properties": {
+
+    "ontologyVersion": {
+      "type": "string"
+    },
+
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+
+    "domains": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/domain"
+      }
+    },
+
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/object"
+      }
+    },
+
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      }
+    },
+
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+
+    "statistics": {
+      "$ref": "#/$defs/statistics"
+    }
+  },
+
+  "$defs": {
+
+    "metadata": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "database"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "database": {
+          "type": "object",
+          "required": [
+            "dataSourceId",
+            "type",
+            "schema"
+          ],
+          "properties": {
+            "dataSourceId": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "modelId": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "status": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+
+    "domain": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+
+    "object": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "domainId"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "const": "Object"
+        },
+        "domainId": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        }
+      }
+    },
+
+    "relation": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name",
+        "source",
+        "target"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "Relation"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/objectRef"
+        },
+        "target": {
+          "$ref": "#/$defs/objectRef"
+        },
+        "cardinality": {
+          "type": "string",
+          "enum": [
+            "1:1",
+            "1:N",
+            "N:1",
+            "N:N"
+          ]
+        },
+        "grounding": {
+          "$ref": "#/$defs/grounding"
+        }
+      }
+    },
+
+    "action": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "Action"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "domainId": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+
+    "objectRef": {
+      "type": "object",
+      "required": [
+        "objectId"
+      ],
+      "properties": {
+        "objectId": {
+          "type": "string"
+        }
+      }
+    },
+
+    "grounding": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/columnRef"
+        },
+        "target": {
+          "$ref": "#/$defs/columnRef"
+        }
+      }
+    },
+
+    "columnRef": {
+      "type": "object",
+      "required": [
+        "table",
+        "column"
+      ],
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        }
+      }
+    },
+
+    "statistics": {
+      "type": "object",
+      "properties": {
+        "objectCount": {
+          "type": "integer"
+        },
+        "relationCount": {
+          "type": "integer"
+        },
+        "actionCount": {
+          "type": "integer"
+        },
+        "domainCount": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "ontologyVersion": "1.0",
+
+  "metadata": {
+    "id": "mdtj_ontology",
+    "name": "矛盾纠纷调解业务本体",
+    "description": "面向矛盾纠纷智能问数、业务分析和AI应用的数据源级业务本体。",
+    "database": {
+      "dataSourceId": "mdtj",
+      "type": "mysql",
+      "schema": "mdtj"
+    },
+    "provenance": {
+      "source": "AI_GENERATED",
+      "modelId": "10001",
+      "confidence": 0.92,
+      "status": "CONFIRMED"
+    }
+  },
+
+  "domains": [
+    {
+      "id": "case_management",
+      "name": "案事件管理",
+      "description": "负责矛盾纠纷案事件的登记、分类、状态管理及风险管理。"
+    },
+    {
+      "id": "party",
+      "name": "当事人管理",
+      "description": "负责案事件相关自然人、企业及其他主体信息管理。"
+    },
+    {
+      "id": "mediation",
+      "name": "调解管理",
+      "description": "负责矛盾纠纷调解、调解协议及司法确认等业务。"
+    }
+  ],
+
+  "objects": [
+    {
+      "id": "CaseEvent",
+      "name": "案事件",
+      "type": "Object",
+      "domainId": "case_management",
+      "description": "矛盾纠纷业务中的核心事件对象。",
+      "table": "t_case_event"
+    },
+    {
+      "id": "CaseParty",
+      "name": "案事件当事人",
+      "type": "Object",
+      "domainId": "party",
+      "description": "参与案事件的自然人、企业或其他主体。",
+      "table": "t_case_party"
+    },
+    {
+      "id": "MediationAgreement",
+      "name": "调解协议",
+      "type": "Object",
+      "domainId": "mediation",
+      "description": "案事件调解完成后形成的调解协议及司法确认信息。",
+      "table": "mediation_agreement"
+    }
+  ],
+
+  "relations": [
+    {
+      "id": "CaseEvent_has_CaseParty",
+      "type": "Relation",
+      "name": "涉及当事人",
+      "description": "一个案事件可以涉及一个或多个当事人。",
+      "source": {
+        "objectId": "CaseEvent"
+      },
+      "target": {
+        "objectId": "CaseParty"
+      },
+      "cardinality": "1:N",
+      "grounding": {
+        "type": "BUSINESS_KEY",
+        "source": {
+          "table": "t_case_event",
+          "column": "EVENT_CODE"
+        },
+        "target": {
+          "table": "t_case_party",
+          "column": "EVENT_CODE"
+        }
+      }
+    },
+
+    {
+      "id": "CaseEvent_has_MediationAgreement",
+      "type": "Relation",
+      "name": "形成调解协议",
+      "description": "案事件经过调解后形成调解协议。",
+      "source": {
+        "objectId": "CaseEvent"
+      },
+      "target": {
+        "objectId": "MediationAgreement"
+      },
+      "cardinality": "1:N",
+      "grounding": {
+        "type": "BUSINESS_KEY",
+        "source": {
+          "table": "t_case_event",
+          "column": "EVENT_CODE"
+        },
+        "target": {
+          "table": "mediation_agreement",
+          "column": "EVENT_CODE"
+        }
+      }
+    }
+  ],
+
+  "actions": [
+    {
+      "id": "register_case_event",
+      "type": "Action",
+      "name": "登记案事件",
+      "description": "创建并登记一件新的矛盾纠纷案事件。",
+      "domainId": "case_management",
+      "inputs": [
+        "CaseEvent"
+      ],
+      "outputs": [
+        "CaseEvent"
+      ]
+    },
+
+    {
+      "id": "mediate_case",
+      "type": "Action",
+      "name": "调解案事件",
+      "description": "对矛盾纠纷案事件进行调解处理。",
+      "domainId": "mediation",
+      "inputs": [
+        "CaseEvent",
+        "CaseParty"
+      ],
+      "outputs": [
+        "MediationAgreement"
+      ]
+    },
+
+    {
+      "id": "sign_mediation_agreement",
+      "type": "Action",
+      "name": "签署调解协议",
+      "description": "调解完成后形成并签署调解协议。",
+      "domainId": "mediation",
+      "inputs": [
+        "CaseEvent",
+        "CaseParty"
+      ],
+      "outputs": [
+        "MediationAgreement"
+      ]
+    }
+  ],
+
+  "statistics": {
+    "objectCount": 3,
+    "relationCount": 2,
+    "actionCount": 3,
+    "domainCount": 3
+  }
+}
