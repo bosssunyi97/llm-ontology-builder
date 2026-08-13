@@ -17,6 +17,7 @@ import com.cmict.ontology.model.vo.OntologyDetailVO;
 import com.cmict.ontology.model.vo.OntologyExistsVO;
 import com.cmict.ontology.service.IOntologyChatTraceService;
 import com.cmict.ontology.service.IOntologyService;
+import com.cmict.ontology.util.JsonParseUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -93,7 +94,7 @@ public class OntologyServiceImpl implements IOntologyService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String persistGeneratedOntology(String dsId, Long modelId, String ontologyJson) {
-        JSONObject root = JSONUtil.parseObj(ontologyJson);
+        JSONObject root = JsonParseUtil.parseObject(ontologyJson);
         normalizeAndValidateMacro(root, dsId, modelId);
 
         JSONArray domains = root.getJSONArray("domains");

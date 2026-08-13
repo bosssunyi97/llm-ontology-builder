@@ -87,10 +87,10 @@ public final class OntologySchemaContract {
                 """;
     }
 
-    /** Merger output: datasource-level macro + objectDocs */
+    /** Merger 只输出轻量宏观视图，禁止输出 objectDocs / properties */
     public static String mergerContract() {
         return """
-                【输出契约：Merger 完整 JSON，只输出一个 JSON 对象】
+                【输出契约：Merger 宏观润色 JSON，只输出一个轻量 JSON 对象】
                 {
                   "ontologyVersion":"1.0",
                   "metadata":{
@@ -113,18 +113,15 @@ public final class OntologySchemaContract {
                   "actions":[
                     {"id":"action_id","type":"Action","name":"动作名","description":"...","domainId":"域id","inputs":["对象id"],"outputs":["对象id"]}
                   ],
-                  "statistics":{"objectCount":0,"relationCount":0,"actionCount":0,"domainCount":0},
-                  "objectDocs":[ ]
+                  "statistics":{"objectCount":0,"relationCount":0,"actionCount":0,"domainCount":0}
                 }
                 硬性规则：
-                1. 顶层必须含 ontologyVersion/metadata/domains/objects/relations/actions/objectDocs
-                2. objects[] 是宏观轻量视图（无 properties）；详细属性只放在 objectDocs[].object.properties
-                3. objects[].id 必须与 objectDocs[].object.id 一一对应；table = grounding.primaryTable
-                4. relations[].source/target 必须是 {"objectId":"..."}，禁止用字符串
-                5. 同 id 去重合并；修正冲突；禁止编造 Schema 中不存在的表/字段
-                6. statistics 按最终数组长度填写
-                7. objectDocs 保留 Worker 产出的全部对象级完整文档（合并去重）
-                8. 只输出 JSON，不要 Markdown，不要解释文字
+                1. 只输出宏观轻量字段：ontologyVersion/metadata/domains/objects/relations/actions/statistics
+                2. 禁止输出 objectDocs、properties、grounding.primaryKey 等微观字段
+                3. objects[] 仅含 id/name/type/domainId/description/table
+                4. relations[].source/target 必须是 {"objectId":"..."}
+                5. 不要发明新的对象 id；可润色中文名、描述、关系名，可去掉明显重复关系
+                6. 只输出 JSON，不要 Markdown，不要解释文字
                 """;
     }
 }

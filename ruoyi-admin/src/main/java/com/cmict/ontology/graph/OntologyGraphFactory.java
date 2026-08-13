@@ -1,6 +1,7 @@
 package com.cmict.ontology.graph;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONObject;
 import com.cmict.agent.entity.SysPrompt;
 import com.cmict.agent.service.ISysPromptService;
 import com.cmict.ontology.model.OntologyTask;
@@ -8,6 +9,7 @@ import com.cmict.ontology.service.IOntologyService;
 import com.cmict.ontology.service.SchemaContextService;
 import com.cmict.ontology.service.impl.OntologyChatClientFactory;
 import com.cmict.ontology.util.JsonParseUtil;
+import com.cmict.ontology.util.OntologyFragmentAssembler;
 import com.cmict.ontology.util.OntologyLlmStreamUtil;
 import com.cmict.ontology.util.OntologySchemaContract;
 import jakarta.annotation.PostConstruct;
@@ -205,29 +207,54 @@ public class OntologyGraphFactory {
             StepEmitter emitter = state.stepEmitter();
             emitter.stepStart("merger", "合并本体");
             try {
-                String systemPrompt = requirePrompt(PROMPT_MERGER);
-                String userMessage = buildMergerUserMessage(state);
+                JSONObject assembled = OntologyFragmentAssembler.assemble(
+                        state.partialOntologies(), state.dsId(), state.modelId());
+                int objectCount = assembled.getJSONArray("objectDocs") == null
+                        ? 0 : assembled.getJSONArray("objectDocs").size();
+                if (objectCount == 0) {
+                    throw new IllegalStateException("Worker 未产出任何 objectDocs，无法合并");
+                }
+                emitter.stepDelta("merger", "合并本体", null,
+                        "已用代码拼装 " + objectCount + " 个对象级文档，开始宏观润色（不复写 objectDocs）…\n");
 
-                OntologyLlmStreamUtil.StreamResult streamed = chatClientFactory.stream(
-                        state.modelId(), false,
-                        systemPrompt + "\n\n" + OntologySchemaContract.mergerContract(),
-                        userMessage,
-                        new OntologyLlmStreamUtil.TokenSink() {
-                            @Override
-                            public void onThinking(String delta) {
-                                emitter.stepDelta("merger", "合并本体", delta, null);
-                            }
+                try {
+                    String systemPrompt = requirePrompt(PROMPT_MERGER);
+                    String userMessage = buildMergerUserMessage(state, assembled);
+                    OntologyLlmStreamUtil.StreamResult streamed = chatClientFactory.stream(
+                            state.modelId(), false,
+                            systemPrompt + "\n\n" + OntologySchemaContract.mergerContract(),
+                            userMessage,
+                            new OntologyLlmStreamUtil.TokenSink() {
+                                @Override
+                                public void onThinking(String delta) {
+                                    emitter.stepDelta("merger", "合并本体", delta, null);
+                                }
 
-                            @Override
-                            public void onContent(String delta) {
-                                emitter.stepDelta("merger", "合并本体", null, delta);
-                            }
-                        });
+                                @Override
+                                public void onContent(String delta) {
+                                    emitter.stepDelta("merger", "合并本体", null, delta);
+                                }
+                            });
+                    JSONObject overlay = JsonParseUtil.parseObjectOrNull(
+                            StrUtil.blankToDefault(streamed.getContent(), streamed.getThinking()));
+                    if (overlay != null) {
+                        OntologyFragmentAssembler.applyMacroOverlay(assembled, overlay);
+                        emitter.stepDelta("merger", "合并本体", null, "\n宏观润色已合并。");
+                    } else {
+                        log.warn("Merger LLM JSON 无法解析，使用代码拼装结果兜底, dsId={}", state.dsId());
+                        emitter.stepDelta("merger", "合并本体", null,
+                                "\n宏观润色 JSON 不完整，已回退为代码拼装结果。");
+                    }
+                } catch (Exception polishEx) {
+                    log.warn("Merger LLM polish failed, fallback to code assemble: {}", polishEx.getMessage());
+                    emitter.stepDelta("merger", "合并本体", null,
+                            "\n宏观润色失败，已回退为代码拼装结果：" + polishEx.getMessage());
+                }
 
-                String json = JsonParseUtil.extractJsonObject(
-                        StrUtil.blankToDefault(streamed.getContent(), streamed.getThinking()));
-                emitter.stepEnd("merger", "合并本体", "success", "宏观本体 + objectDocs 已生成");
-                return OntologyState.patch(OntologyState.FINAL_ONTOLOGY_JSON, json);
+                emitter.stepEnd("merger", "合并本体", "success",
+                        "对象 " + objectCount + " / 关系 "
+                                + (assembled.getJSONArray("relations") == null ? 0 : assembled.getJSONArray("relations").size()));
+                return OntologyState.patch(OntologyState.FINAL_ONTOLOGY_JSON, assembled.toString());
             } catch (Exception e) {
                 log.error("Merger failed", e);
                 emitter.stepEnd("merger", "合并本体", "failed", e.getMessage());
@@ -242,8 +269,15 @@ public class OntologyGraphFactory {
             StepEmitter emitter = state.stepEmitter();
             emitter.stepStart("persist", "持久化");
             try {
+                String ontologyJson = state.finalOntologyJson();
+                JSONObject root = JsonParseUtil.parseObjectOrNull(ontologyJson);
+                if (root == null || root.getJSONArray("objectDocs") == null
+                        || root.getJSONArray("objectDocs").isEmpty()) {
+                    root = OntologyFragmentAssembler.assemble(
+                            state.partialOntologies(), state.dsId(), state.modelId());
+                }
                 String macroId = ontologyService.persistGeneratedOntology(
-                        state.dsId(), state.modelId(), state.finalOntologyJson());
+                        state.dsId(), state.modelId(), root.toString());
                 Map<String, Object> payload = new LinkedHashMap<>();
                 payload.put("macroId", macroId);
                 payload.put("dsId", state.dsId());
@@ -286,16 +320,15 @@ public class OntologyGraphFactory {
         return sb.toString();
     }
 
-    private String buildMergerUserMessage(OntologyState state) {
+    private String buildMergerUserMessage(OntologyState state, JSONObject assembled) {
         StringBuilder sb = new StringBuilder();
-        sb.append("请将以下 Worker 片段合并为「数据源级宏观本体 + objectDocs」。\n");
+        sb.append("下面是代码已拼装好的「宏观目录」（不含 properties / objectDocs）。\n");
+        sb.append("请只润色中文名、描述、去重关系，输出轻量宏观 JSON。禁止输出 objectDocs。\n");
         sb.append("dsId=").append(state.dsId()).append("\n");
-        sb.append("严格遵守 Merger 输出契约：宏观 objects 轻量，详细属性只在 objectDocs。\n\n");
         if (StrUtil.isNotBlank(state.userNote())) {
             sb.append("用户补充说明：\n").append(state.userNote()).append("\n\n");
         }
-        state.partialOntologies().forEach((taskId, json) ->
-                sb.append("## 片段 taskId=").append(taskId).append("\n").append(json).append("\n\n"));
+        sb.append(OntologyFragmentAssembler.compactCatalog(assembled));
         return sb.toString();
     }
 

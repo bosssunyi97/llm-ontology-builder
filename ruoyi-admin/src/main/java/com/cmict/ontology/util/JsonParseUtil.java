@@ -91,6 +91,19 @@ public final class JsonParseUtil {
         }
     }
 
+    /** 截断/残缺 JSON 返回 null，供代码合并兜底 */
+    public static JSONObject parseObjectOrNull(String raw) {
+        if (StrUtil.isBlank(raw)) {
+            return null;
+        }
+        try {
+            return parseObject(raw);
+        } catch (Exception e) {
+            log.warn("parseObjectOrNull failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
     public static JSONArray parseArray(String raw) {
         String json = stripMarkdownFence(raw);
         return JSONUtil.parseArray(json);
