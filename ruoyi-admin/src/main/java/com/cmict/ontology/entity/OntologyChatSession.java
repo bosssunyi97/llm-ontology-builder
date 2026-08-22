@@ -35,6 +35,8 @@ public class OntologyChatSession extends Model<OntologyChatSession> {
     private String analyzeThinking;
     private String analyzeContent;
     private String userNote;
+    private String supplementBrief;
+    private String materialDigest;
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;

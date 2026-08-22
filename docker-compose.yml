@@ -1,0 +1,94 @@
+services:
+  mysql:
+    image: image.onecode.cmict.cloud/library/mysql:8.0.21
+    container_name: ontology-mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Ontology@2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-cmict_metric}
+    ports:
+      - "${MYSQL_HOST_PORT:-8306}:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-authentication-plugin=mysql_native_password
+      - --max_allowed_packet=256M
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/cmict_metric.sql:/docker-entrypoint-initdb.d/01-cmict_metric.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks:
+      - ontology-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: ontology-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - ontology-net
+
+  metric-server:
+    image: image.onecode.cmict.cloud/llm-ontology-builder/server:v1.0
+    container_name: ontology-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: druid
+      RUOYI_PROFILE: /app/upload
+      SPRING_DATASOURCE_DRUID_MASTER_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-cmict_metric}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=GMT%2B8
+      SPRING_DATASOURCE_DRUID_MASTER_USERNAME: root
+      SPRING_DATASOURCE_DRUID_MASTER_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Ontology@2026}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ""
+      JAVA_TOOL_OPTIONS: "-Djava.awt.headless=true"
+    mem_limit: 2g
+    volumes:
+      - backend_upload:/app/upload
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8080'"]
+      interval: 20s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    networks:
+      - ontology-net
+
+  frontend:
+    image: image.onecode.cmict.cloud/llm-ontology-builder/web:v1.0
+    container_name: ontology-frontend
+    restart: unless-stopped
+    depends_on:
+      - metric-server
+    ports:
+      - "${FRONTEND_HOST_PORT:-8088}:80"
+    networks:
+      - ontology-net
+
+volumes:
+  mysql_data:
+  redis_data:
+  backend_upload:
+
+networks:
+  ontology-net:
+    driver: bridge

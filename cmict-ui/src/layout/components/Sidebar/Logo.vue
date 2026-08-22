@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-logo-container" :class="{'collapse':collapse}" :style="{ backgroundColor: sideTheme === 'theme-dark' && navType !== 3 ? variables.menuBackground : variables.menuLightBackground }">
+  <div class="sidebar-logo-container" :class="{'collapse': collapse, 'is-dark': sideTheme === 'theme-dark' && navType !== 3}" :style="{ backgroundColor: sideTheme === 'theme-dark' && navType !== 3 ? variables.menuBackground : variables.menuLightBackground }">
     <transition name="sidebarLogoFade">
       <router-link v-if="collapse" key="collapse" class="sidebar-logo-link" to="/">
         <img v-if="logo" :src="logo" class="sidebar-logo" />
@@ -46,8 +46,9 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.sidebarLogoFade-enter-active {
-  transition: opacity 1.5s;
+.sidebarLogoFade-enter-active,
+.sidebarLogoFade-leave-active {
+  transition: opacity 240ms ease-out;
 }
 
 .sidebarLogoFade-enter,
@@ -62,34 +63,57 @@ export default {
   background: #ffffff;
   text-align: center;
   overflow: hidden;
-  border-bottom: 1px solid #e5e6eb;
+  border-bottom: 1px solid #eceef2;
+  transition: background-color 240ms ease-out, border-color 240ms ease-out;
 
   & .sidebar-logo-link {
     height: 100%;
     width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    box-sizing: border-box;
 
     & .sidebar-logo {
-      width: 32px;
-      height: 32px;
+      width: 28px;
+      height: 28px;
       vertical-align: middle;
-      margin-right: 12px;
+      margin-right: 10px;
+      flex-shrink: 0;
     }
 
     & .sidebar-title {
       display: inline-block;
       margin: 0;
       color: #1f2329;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 56px;
       font-size: 15px;
       font-family: -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif;
       vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
   &.collapse {
+    .sidebar-logo-link {
+      padding: 0;
+    }
+
     .sidebar-logo {
-      margin-right: 0px;
+      margin-right: 0;
+    }
+  }
+
+  &.is-dark {
+    background: #111113;
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+
+    .sidebar-title {
+      color: #f4f4f5;
     }
   }
 }

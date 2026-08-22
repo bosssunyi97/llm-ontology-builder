@@ -16,6 +16,7 @@ public class OntologyChatSessionVO {
     private String analyzeThinking;
     private String analyzeContent;
     private String userNote;
+    private List<OntologyBuildMaterialVO> materials;
     private List<OntologyChatStep> steps;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date updateTime;

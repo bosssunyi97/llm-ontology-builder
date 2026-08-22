@@ -13,8 +13,10 @@ import com.cmict.ontology.entity.OntologyObject;
 import com.cmict.ontology.mapper.OntologyMacroMapper;
 import com.cmict.ontology.mapper.OntologyObjectMapper;
 import com.cmict.ontology.model.dto.OntologyDeleteDTO;
+import com.cmict.ontology.model.dto.OntologyObjectUpdateDTO;
 import com.cmict.ontology.model.vo.OntologyDetailVO;
 import com.cmict.ontology.model.vo.OntologyExistsVO;
+import com.cmict.ontology.model.vo.OntologyObjectVO;
 import com.cmict.ontology.service.IOntologyChatTraceService;
 import com.cmict.ontology.service.IOntologyService;
 import com.cmict.ontology.util.JsonParseUtil;
@@ -79,6 +81,117 @@ public class OntologyServiceImpl implements IOntologyService {
             return null;
         }
         return JSONUtil.parse(macro.getOntologyJson());
+    }
+
+    @Override
+    public OntologyObjectVO getObject(String dsId, String objectCode) {
+        OntologyMacro macro = requireMacro(dsId);
+        OntologyObject row = objectMapper.selectByDsAndCode(dsId, objectCode);
+        OntologyObjectVO vo = new OntologyObjectVO();
+        vo.setDsId(dsId);
+        vo.setMacroId(macro.getId());
+        vo.setObjectCode(objectCode);
+        if (row != null) {
+            vo.setId(row.getId());
+            vo.setObjectName(row.getObjectName());
+            vo.setDomainId(row.getDomainId());
+            if (StrUtil.isNotBlank(row.getObjectJson())) {
+                vo.setObjectJson(JSONUtil.parse(row.getObjectJson()));
+            }
+            return vo;
+        }
+        JSONObject slim = findSlimObject(macro, objectCode);
+        if (slim == null) {
+            throw new ParamErrorException("对象不存在：" + objectCode);
+        }
+        vo.setObjectName(slim.getStr("name"));
+        vo.setDomainId(slim.getStr("domainId"));
+        vo.setObjectJson(synthesizeObjectDoc(slim));
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateObject(OntologyObjectUpdateDTO dto) {
+        OntologyMacro macro = requireMacro(dto.getDsId());
+        JSONObject doc = dto.getObjectJson() instanceof JSONObject jo
+                ? jo
+                : JSONUtil.parseObj(JSONUtil.toJsonStr(dto.getObjectJson()));
+        JSONObject inner = doc.getJSONObject("object");
+        if (inner == null) {
+            throw new ParamErrorException("对象本体缺少 object 节点");
+        }
+        inner.set("id", dto.getObjectCode());
+        inner.set("type", "Object");
+
+        OntologyObject existing = objectMapper.selectByDsAndCode(dto.getDsId(), dto.getObjectCode());
+        Date now = new Date();
+        OntologyObject row = existing != null ? existing : new OntologyObject();
+        if (existing == null) {
+            row.createDefaultInfo();
+            row.setMacroId(macro.getId());
+            row.setDsId(dto.getDsId());
+            row.setObjectCode(dto.getObjectCode());
+            row.setCreateTime(now);
+        }
+        row.setObjectName(inner.getStr("name"));
+        row.setDomainId(inner.getStr("domainId"));
+        row.setObjectJson(doc.toString());
+        row.setUpdateTime(now);
+        if (existing == null) {
+            objectMapper.insert(row);
+        } else {
+            objectMapper.updateById(row);
+        }
+        syncMacroSlimObject(macro, inner);
+        return true;
+    }
+
+    private JSONObject findSlimObject(OntologyMacro macro, String objectCode) {
+        if (macro == null || StrUtil.isBlank(macro.getOntologyJson())) {
+            return null;
+        }
+        JSONObject root = JSONUtil.parseObj(macro.getOntologyJson());
+        JSONArray objects = root.getJSONArray("objects");
+        if (objects == null) {
+            return null;
+        }
+        for (int i = 0; i < objects.size(); i++) {
+            JSONObject item = objects.getJSONObject(i);
+            if (item != null && objectCode.equals(item.getStr("id"))) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private void syncMacroSlimObject(OntologyMacro macro, JSONObject inner) {
+        JSONObject root = JSONUtil.parseObj(macro.getOntologyJson());
+        JSONArray objects = root.getJSONArray("objects");
+        if (objects == null) {
+            return;
+        }
+        String code = inner.getStr("id");
+        for (int i = 0; i < objects.size(); i++) {
+            JSONObject slim = objects.getJSONObject(i);
+            if (slim == null || !code.equals(slim.getStr("id"))) {
+                continue;
+            }
+            slim.set("name", inner.getStr("name"));
+            slim.set("description", inner.getStr("description"));
+            slim.set("domainId", inner.getStr("domainId"));
+            String table = inner.getStr("table");
+            JSONObject grounding = inner.getJSONObject("grounding");
+            if (StrUtil.isBlank(table) && grounding != null) {
+                table = grounding.getStr("primaryTable");
+            }
+            slim.set("table", table);
+            objects.set(i, slim);
+            break;
+        }
+        macro.setOntologyJson(root.toString());
+        macro.setUpdateTime(new Date());
+        macroMapper.updateById(macro);
     }
 
     @Override

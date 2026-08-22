@@ -1,0 +1,16 @@
+.git
+.idea
+.cursor
+**/.DS_Store
+**/node_modules
+**/*.log
+cmict-ui
+doc
+*.md
+**/target/classes
+**/target/test-classes
+**/target/generated-sources
+**/target/maven-status
+**/target/maven-archiver
+**/target/*-sources.jar
+**/target/*-javadoc.jar

@@ -1,8 +1,10 @@
 package com.cmict.ontology.service;
 
 import com.cmict.ontology.model.dto.OntologyDeleteDTO;
+import com.cmict.ontology.model.dto.OntologyObjectUpdateDTO;
 import com.cmict.ontology.model.vo.OntologyDetailVO;
 import com.cmict.ontology.model.vo.OntologyExistsVO;
+import com.cmict.ontology.model.vo.OntologyObjectVO;
 
 public interface IOntologyService {
 
@@ -11,6 +13,10 @@ public interface IOntologyService {
     OntologyDetailVO getDetail(String dsId);
 
     Object getMacroJson(String dsId);
+
+    OntologyObjectVO getObject(String dsId, String objectCode);
+
+    boolean updateObject(OntologyObjectUpdateDTO dto);
 
     boolean deleteByDsId(OntologyDeleteDTO dto);
 

@@ -16,4 +16,7 @@ public class OntologyAnalyzeDTO {
     @NotNull(message = "模型ID不能为空")
     @Schema(description = "模型ID")
     private Long modelId;
+
+    @Schema(description = "用户补充说明")
+    private String userNote;
 }

@@ -15,7 +15,9 @@ import com.cmict.ontology.model.vo.OntologyExistsVO;
 import com.cmict.ontology.model.vo.SchemaReadyVO;
 import com.cmict.ontology.service.IOntologyBuildService;
 import com.cmict.ontology.service.IOntologyChatTraceService;
+import com.cmict.ontology.service.IOntologyMaterialService;
 import com.cmict.ontology.service.IOntologyService;
+import com.cmict.ontology.service.OntologySupplementBriefService;
 import com.cmict.ontology.service.SchemaContextService;
 import com.cmict.ontology.util.OntologyLlmStreamUtil;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +49,8 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
     private final IOntologyService ontologyService;
     private final IDataSourceService dataSourceService;
     private final IOntologyChatTraceService chatTraceService;
+    private final IOntologyMaterialService ontologyMaterialService;
+    private final OntologySupplementBriefService supplementBriefService;
 
     @Autowired
     @Qualifier("taskProgressExecutor")
@@ -65,7 +69,13 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
     @Override
     public OntologyChatSessionVO getSession(String dsId) {
         validateDsExists(dsId);
-        return chatTraceService.getSession(dsId);
+        OntologyChatSessionVO vo = chatTraceService.getSession(dsId);
+        if (vo == null) {
+            vo = new OntologyChatSessionVO();
+            vo.setDsId(dsId);
+        }
+        vo.setMaterials(ontologyMaterialService.list(dsId));
+        return vo;
     }
 
     @Override
@@ -90,8 +100,10 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
         AtomicBoolean completed = new AtomicBoolean(false);
         try {
             chatTraceService.ensureSession(dto.getDsId(), dto.getModelId());
-            log.info("开始 Schema 分析流式调用, dsId={}, schemaChars={}", dto.getDsId(),
-                    schemaText == null ? 0 : schemaText.length());
+            String brief = supplementBriefService.ensureBrief(dto.getDsId(), dto.getModelId(), dto.getUserNote());
+            log.info("开始 Schema 分析流式调用, dsId={}, schemaChars={}, briefChars={}", dto.getDsId(),
+                    schemaText == null ? 0 : schemaText.length(),
+                    brief == null ? 0 : brief.length());
 
             // 分析：思考 + 回答分离；低 effort + 高 max_tokens，避免 CoT 吃光输出额度
             OntologyLlmStreamUtil.StreamResult streamed = chatClientFactory.stream(
@@ -104,6 +116,7 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
                     systemPrompt,
                     "请分析以下数据库 Schema，用中文输出业务域划分、核心对象与潜在关系的摘要，便于用户确认是否开始生成本体。"
                             + "先在内部简要思考，最终回答请用 Markdown 结构化输出，不要把最终摘要只写在思考里。\n\n"
+                            + buildAnalyzeUserExtra(dto.getUserNote(), brief)
                             + schemaText,
                     new OntologyLlmStreamUtil.TokenSink() {
                         @Override
@@ -188,7 +201,7 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
             session = chatTraceService.getSession(dto.getDsId());
         }
         if (session == null || StrUtil.isBlank(session.getAnalyzeContent())) {
-            throw new ParamErrorException("请先完成「开始分析」");
+            throw new ParamErrorException("请先完成「先分析」");
         }
 
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
@@ -232,6 +245,8 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
                     + "【已有分析结论】\n" + session.getAnalyzeContent();
         }
         init.put(OntologyState.USER_NOTE, note);
+        String brief = supplementBriefService.ensureBrief(dto.getDsId(), dto.getModelId(), dto.getUserNote());
+        init.put(OntologyState.SUPPLEMENT_BRIEF, brief);
 
         try {
             graphFactory.getCompiledGraph().invoke(init);
@@ -301,6 +316,18 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
                         event.get("result"), 0);
             }
         }
+    }
+
+    private String buildAnalyzeUserExtra(String userNote, String brief) {
+        StringBuilder sb = new StringBuilder();
+        if (StrUtil.isNotBlank(userNote)) {
+            sb.append("用户补充说明：\n").append(userNote).append("\n\n");
+        }
+        String compact = supplementBriefService.compactForAnalyze(brief);
+        if (StrUtil.isNotBlank(compact)) {
+            sb.append("【补充简报】\n").append(compact).append("\n\n");
+        }
+        return sb.toString();
     }
 
     private void validateDsExists(String dsId) {

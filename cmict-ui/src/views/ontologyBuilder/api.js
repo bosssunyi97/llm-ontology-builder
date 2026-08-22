@@ -1,6 +1,6 @@
 import request from "@/utils/request";
 
-/** Schema �Ƿ��ѳ�ȡ������Դɨ����ɣ� */
+/** Schema 是否已抽取（数据源扫描完成） */
 export function getSchemaReady(params) {
   return request({
     url: "/ontology/build/schema-ready",
@@ -9,7 +9,7 @@ export function getSchemaReady(params) {
   });
 }
 
-/** �Ƿ����б��� */
+/** 是否已有本体 */
 export function ontologyExists(params) {
   return request({
     url: "/ontology/exists",
@@ -18,7 +18,7 @@ export function ontologyExists(params) {
   });
 }
 
-/** ɾ������ */
+/** 删除本体 */
 export function deleteOntology(data) {
   return request({
     url: "/ontology/delete",
@@ -27,11 +27,29 @@ export function deleteOntology(data) {
   });
 }
 
-/** ��۱��壨����ͼ�� */
+/** 宏观本体（拓扑图） */
 export function getOntologyMacro(params) {
   return request({
     url: "/ontology/macro",
     method: "get",
     params
+  });
+}
+
+/** 对象级本体 */
+export function getOntologyObject(params) {
+  return request({
+    url: "/ontology/object",
+    method: "get",
+    params
+  });
+}
+
+/** 更新对象级本体 */
+export function updateOntologyObject(data) {
+  return request({
+    url: "/ontology/object",
+    method: "put",
+    data
   });
 }

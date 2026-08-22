@@ -83,79 +83,21 @@
         </div>
         <svg ref="graphSvg" class="graph-svg" />
         <div class="graph-info">
-          节点: {{ visibleNodeCount }} · 关系: {{ visibleLinkCount }} · 点击节点查看详情
+          节点: {{ visibleNodeCount }} · 关系: {{ visibleLinkCount }} · 点击对象编辑详情
         </div>
       </div>
 
-      <!-- 右侧详情 -->
-      <div class="right-panel" :class="{ collapsed: !selectedNode }">
-        <template v-if="selectedNode">
-          <div class="detail-header">
-            <h3>{{ selectedNode.cn }}</h3>
-            <div class="en">{{ selectedNode.en }}</div>
-            <span class="type-tag" :style="typeTagStyle(selectedNode.type)">
-              {{ typeLabel(selectedNode.type) }}
-            </span>
-          </div>
-          <div class="detail-body">
-            <div v-if="selectedNode.domain">
-              <h4>所属域</h4>
-              <div class="detail-text">{{ selectedNode.domain }}</div>
-            </div>
-            <div v-if="selectedNode.table">
-              <h4>数据表</h4>
-              <div class="detail-row">
-                <span class="dl">表名</span>
-                <span class="dv mono">{{ selectedNode.table }}</span>
-              </div>
-              <div v-if="selectedNode.pk" class="detail-row">
-                <span class="dl">主键</span>
-                <span class="dv">{{ selectedNode.pk }}</span>
-              </div>
-              <div v-if="selectedNode.colCount != null" class="detail-row">
-                <span class="dl">字段数</span>
-                <span class="dv">{{ selectedNode.colCount }}</span>
-              </div>
-            </div>
-            <div v-if="selectedNode.desc">
-              <h4>描述</h4>
-              <div class="detail-text">{{ selectedNode.desc }}</div>
-            </div>
-            <div v-if="nodeRelations.length">
-              <h4>关联关系 ({{ nodeRelations.length }})</h4>
-              <div v-for="r in nodeRelations" :key="r.id" class="rel-card">
-                <div class="rel-path">
-                  {{ r.fromCn }}
-                  <span class="rel-arrow">──{{ r.label }}──▶</span>
-                  {{ r.toCn }}
-                </div>
-                <div v-if="r.desc || r.cardinality" class="rel-desc">
-                  {{ r.desc }}<template v-if="r.cardinality"> · {{ r.cardinality }}</template>
-                </div>
-              </div>
-            </div>
-            <div v-if="nodeActions.length">
-              <h4>关联行动 ({{ nodeActions.length }})</h4>
-              <div v-for="a in nodeActions" :key="a.id" class="action-card">
-                <div class="act-name">{{ a.cn }}</div>
-                <div v-if="a.desc" class="act-desc">{{ a.desc }}</div>
-              </div>
-            </div>
-            <div v-if="selectedNode.properties && selectedNode.properties.length">
-              <h4>属性 ({{ selectedNode.properties.length }})</h4>
-              <div v-for="p in selectedNode.properties.slice(0, 20)" :key="p.id" class="detail-row">
-                <span class="dl">{{ p.name }}</span>
-                <span class="dv mono">{{ p.physical && p.physical.column }}</span>
-              </div>
-              <div v-if="selectedNode.properties.length > 20" class="detail-text muted">
-                还有 {{ selectedNode.properties.length - 20 }} 个属性…
-              </div>
-            </div>
-          </div>
-        </template>
-        <div v-else class="detail-empty">点击节点查看详情</div>
-      </div>
     </div>
+
+    <ObjectStudio
+      :visible="studioVisible"
+      :ds-id="dsId"
+      :object-code="studioObjectCode"
+      :domain-list="domainList"
+      :relations="studioRelations"
+      @close="closeStudio"
+      @saved="onObjectSaved"
+    />
   </div>
 </template>
 
@@ -163,6 +105,7 @@
 import { dataSourceList } from "@/views/metricsplatform/indicator/api";
 import { getOntologyMacro } from "./api";
 import { loadD3 } from "./loadD3";
+import ObjectStudio from "./ObjectStudio";
 
 const DOMAIN_PALETTE = [
   "#0033FF", "#13C2C2", "#7B61FF", "#EB2F96", "#52C41A",
@@ -171,6 +114,7 @@ const DOMAIN_PALETTE = [
 
 export default {
   name: "OntologyPreview",
+  components: { ObjectStudio },
   data() {
     return {
       loading: false,
@@ -187,6 +131,8 @@ export default {
       preset: "all",
       showLabels: true,
       selectedNode: null,
+      studioVisible: false,
+      studioObjectCode: "",
 
       d3: null,
       sim: null,
@@ -239,6 +185,9 @@ export default {
           cn: a.name || a.cn,
           desc: a.description || a.desc
         }));
+    },
+    studioRelations() {
+      return this.nodeRelations;
     }
   },
   created() {
@@ -291,6 +240,7 @@ export default {
       }
       this.loading = true;
       this.selectedNode = null;
+      this.studioVisible = false;
       try {
         const res = await getOntologyMacro({ dsId: this.dsId });
         if (res && res.code === 200 && res.data) {
@@ -570,9 +520,14 @@ export default {
           return sid === d.id || tid === d.id;
         });
         vm.selectedNode = d.type === "object" ? { ...vm.objectMap[d.id], type: d.type } : d;
+        if (d.type === "object") {
+          vm.studioObjectCode = d.id;
+          vm.studioVisible = true;
+        }
       });
 
       svgEl.on("click", () => {
+        if (vm.studioVisible) return;
         nodeG.classed("dimmed", false);
         linkG.classed("dimmed", false);
         linkG.select("line").classed("highlighted", false);
@@ -633,6 +588,14 @@ export default {
       return { object: "对象类", relation: "关系类", action: "行动类" }[type] || type;
     },
 
+    closeStudio() {
+      this.studioVisible = false;
+    },
+
+    async onObjectSaved() {
+      await this.loadMacro();
+    },
+
     goGenerate() {
       this.$router.push({ path: "/ontologyBuilder/generate", query: { dsId: this.dsId } });
     }
@@ -679,6 +642,7 @@ export default {
   display: flex;
   overflow: hidden;
   min-height: 0;
+  position: relative;
 }
 
 .left-panel {
@@ -806,103 +770,6 @@ export default {
   display: block;
 }
 
-.right-panel {
-  width: 300px;
-  background: #fff;
-  border-left: 1px solid #e8e8e8;
-  overflow-y: auto;
-  flex-shrink: 0;
-  transition: width 0.2s;
-  &.collapsed { width: 300px; }
-}
-
-.detail-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: #ccc;
-  font-size: 13px;
-}
-
-.detail-header {
-  padding: 20px;
-  border-bottom: 1px solid #f0f0f0;
-  h3 { font-size: 16px; font-weight: 600; }
-  .en {
-    font-size: 11px;
-    color: #999;
-    margin-top: 4px;
-    font-family: "SF Mono", Monaco, monospace;
-  }
-}
-
-.type-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
-  margin-top: 8px;
-}
-
-.detail-body {
-  padding: 16px 20px;
-  h4 {
-    font-size: 12px;
-    font-weight: 600;
-    color: #666;
-    margin-bottom: 8px;
-    margin-top: 16px;
-    &:first-child { margin-top: 0; }
-  }
-}
-
-.detail-text {
-  font-size: 12px;
-  color: #555;
-  line-height: 1.6;
-  &.muted { color: #999; }
-}
-
-.detail-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 3px 0;
-  font-size: 12px;
-  .dl { color: #999; }
-  .dv {
-    color: #333;
-    font-weight: 500;
-    max-width: 160px;
-    text-align: right;
-    &.mono { font-family: monospace; font-size: 11px; }
-  }
-}
-
-.rel-card {
-  padding: 8px 10px;
-  margin-bottom: 6px;
-  background: #f8f9fa;
-  border-radius: 6px;
-  font-size: 12px;
-  border-left: 3px solid #0033FF;
-}
-
-.rel-path { font-weight: 500; color: #333; }
-.rel-arrow { color: #fa8c16; }
-.rel-desc { font-size: 11px; color: #888; margin-top: 2px; }
-
-.action-card {
-  padding: 8px 10px;
-  margin-bottom: 6px;
-  background: #fff7e6;
-  border-radius: 6px;
-  font-size: 12px;
-  border-left: 3px solid #fa8c16;
-}
-
-.act-name { font-weight: 500; color: #333; }
-.act-desc { font-size: 11px; color: #888; margin-top: 2px; }
 </style>
 
 <style lang="scss">

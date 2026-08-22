@@ -81,7 +81,7 @@ public final class OntologySchemaContract {
                 硬性规则：
                 1. object.type 必须是 "Object"；relation.type 必须是 "Relation"；action.type 必须是 "Action"
                 2. grounding.primaryTable / physical.table/column 必须来自给定 Schema，禁止编造
-                3. properties 覆盖主键、业务键与主要业务字段；role 只能取枚举值
+                3. properties 必须覆盖 Schema 中该表给出的全部列，禁止省略主键、外键、业务键、状态、时间、删除标记及任何业务字段；role 只能取枚举值
                 4. 一张业务主表通常对应一个 objectDoc；纯字典/日志表可跳过或并入相关对象说明
                 5. 只输出 JSON，不要 Markdown 围栏，不要解释文字
                 """;

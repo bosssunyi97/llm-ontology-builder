@@ -20,6 +20,7 @@ public class OntologyState extends AgentState {
     public static final String DS_ID = "dsId";
     public static final String MODEL_ID = "modelId";
     public static final String USER_NOTE = "userNote";
+    public static final String SUPPLEMENT_BRIEF = "supplementBrief";
     public static final String SCHEMA_TEXT = "schemaText";
     public static final String TASKS_JSON = "tasksJson";
     public static final String PARTIAL_ONTOLOGIES = "partialOntologies";
@@ -44,6 +45,10 @@ public class OntologyState extends AgentState {
 
     public String userNote() {
         return value(USER_NOTE).map(Object::toString).orElse(null);
+    }
+
+    public String supplementBrief() {
+        return value(SUPPLEMENT_BRIEF).map(Object::toString).orElse(null);
     }
 
     public String schemaText() {

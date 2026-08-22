@@ -6,6 +6,7 @@ import com.cmict.agent.entity.SysPrompt;
 import com.cmict.agent.service.ISysPromptService;
 import com.cmict.ontology.model.OntologyTask;
 import com.cmict.ontology.service.IOntologyService;
+import com.cmict.ontology.service.OntologySupplementBriefService;
 import com.cmict.ontology.service.SchemaContextService;
 import com.cmict.ontology.service.impl.OntologyChatClientFactory;
 import com.cmict.ontology.util.JsonParseUtil;
@@ -51,6 +52,7 @@ public class OntologyGraphFactory {
     private final OntologyChatClientFactory chatClientFactory;
     private final ISysPromptService sysPromptService;
     private final IOntologyService ontologyService;
+    private final OntologySupplementBriefService supplementBriefService;
 
     @Autowired
     @Qualifier("agentAsyncExecutor")
@@ -299,7 +301,8 @@ public class OntologyGraphFactory {
         if (StrUtil.isNotBlank(state.userNote())) {
             sb.append("用户补充说明：\n").append(state.userNote()).append("\n\n");
         }
-                sb.append(state.schemaText());
+        appendBrief(sb, "【补充简报（规划用）】", supplementBriefService.compactForPlanner(state.supplementBrief()));
+        sb.append(state.schemaText());
         sb.append("\n\n重要：最终只输出一个 JSON 对象（不要 Markdown）。");
         sb.append("格式示例：{\"tasks\":[{\"taskId\":\"t1\",\"title\":\"中文标题\",\"domainHint\":\"域\",\"tableNames\":[\"a\"],\"goal\":\"目标\"}]}");
         return sb.toString();
@@ -315,6 +318,9 @@ public class OntologyGraphFactory {
             sb.append("业务域提示：").append(task.getDomainHint()).append("\n");
         }
         sb.append("\n请严格按「Worker 片段 JSON」契约，为下列表生成 objectDocs（对象级完整本体）及本任务 domains/macroRelations/macroActions。\n");
+        sb.append("禁止自行省略 Schema 中已给出的任何列：主键、外键、业务键、状态、时间、删除标记及全部业务字段都必须写入 properties。\n");
+        appendBrief(sb, "【与本任务表相关的补充简报】",
+                supplementBriefService.sliceForTables(state.supplementBrief(), task.getTables()));
         sb.append("相关 Schema：\n");
         sb.append(schemaContextService.buildSchemaTextForTables(state.dsId(), task.getTables()));
         return sb.toString();
@@ -328,8 +334,16 @@ public class OntologyGraphFactory {
         if (StrUtil.isNotBlank(state.userNote())) {
             sb.append("用户补充说明：\n").append(state.userNote()).append("\n\n");
         }
+        appendBrief(sb, "【补充简报（命名/关系润色）】", supplementBriefService.compactForMerger(state.supplementBrief()));
         sb.append(OntologyFragmentAssembler.compactCatalog(assembled));
         return sb.toString();
+    }
+
+    private void appendBrief(StringBuilder sb, String title, String brief) {
+        if (StrUtil.isBlank(brief)) {
+            return;
+        }
+        sb.append(title).append("\n").append(brief).append("\n\n");
     }
 
     private String requirePrompt(String code) {

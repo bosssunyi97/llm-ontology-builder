@@ -116,3 +116,31 @@ export function generateStream(data, onEvent, onError) {
     onError
   );
 }
+
+export function uploadBuildMaterial(dsId, file) {
+  const form = new FormData();
+  form.append("file", file);
+  return request({
+    url: "/ontology/build/material/upload",
+    method: "post",
+    params: { dsId },
+    data: form,
+    headers: { "Content-Type": "multipart/form-data", repeatSubmit: false }
+  });
+}
+
+export function listBuildMaterials(dsId) {
+  return request({
+    url: "/ontology/build/material/list",
+    method: "get",
+    params: { dsId }
+  });
+}
+
+export function deleteBuildMaterial(dsId, id) {
+  return request({
+    url: "/ontology/build/material/" + id,
+    method: "delete",
+    params: { dsId }
+  });
+}

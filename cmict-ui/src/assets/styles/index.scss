@@ -5,6 +5,11 @@
 @import './sidebar.scss';
 @import './btn.scss';
 
+:root {
+  --theme: #3370FF;
+  --theme-rgb: 51, 112, 255;
+}
+
 body {
   height: 100%;
   -moz-osx-font-smoothing: grayscale;

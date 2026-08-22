@@ -98,11 +98,11 @@ export default {
     right: 0;
     z-index: 9;
     width: calc(100% - #{$base-sidebar-width});
-    transition: width 0.28s;
+    transition: width $base-sidebar-transition;
   }
 
   .hideSidebar .fixed-header {
-    width: calc(100% - 54px);
+    width: calc(100% - #{$base-sidebar-collapse-width});
   }
 
   .sidebarHide .fixed-header {

@@ -26,6 +26,13 @@ public class SchemaContextService {
         return listObjects(dsId).size();
     }
 
+    public List<String> listTableNames(String dsId) {
+        return listObjects(dsId).stream()
+                .map(DataSourceObject::getTableName)
+                .filter(StrUtil::isNotBlank)
+                .toList();
+    }
+
     public String buildSchemaText(String dsId) {
         List<DataSourceObject> objects = listObjects(dsId);
         if (objects.isEmpty()) {

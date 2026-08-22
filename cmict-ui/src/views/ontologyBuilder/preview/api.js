@@ -1,1 +1,5 @@
-export { getOntologyMacro } from "../api";
+export {
+  getOntologyMacro,
+  getOntologyObject,
+  updateOntologyObject
+} from "../api";

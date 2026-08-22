@@ -228,7 +228,42 @@
 
     <!-- 底部操作区 -->
     <div class="footer-bar">
-      <div class="footer-actions">
+      <div class="footer-main">
+        <el-input
+          v-model="supplement"
+          class="supplement-input"
+          type="textarea"
+          :rows="2"
+          :disabled="!dsId || analyzing || generating"
+          :placeholder="dsId ? '可选：补充业务背景、口径；也可上传枚举类或开发文档' : '请先选择数据源'"
+          resize="none"
+        />
+        <div class="file-row">
+          <el-upload
+            class="file-upload"
+            :show-file-list="false"
+            :disabled="!dsId || analyzing || generating || materials.length >= 5"
+            :http-request="uploadMaterial"
+            accept=".java,.ts,.js,.json,.yml,.yaml,.md,.txt,.xml,.sql,.properties"
+          >
+            <el-button
+              size="mini"
+              icon="el-icon-upload2"
+              :disabled="!dsId || analyzing || generating || materials.length >= 5"
+            >上传文件</el-button>
+          </el-upload>
+          <span class="file-hint">代码 / Markdown / 文本，最多 5 个，单个 2MB</span>
+          <el-tag
+            v-for="f in materials"
+            :key="f.id"
+            size="mini"
+            closable
+            :disable-transitions="true"
+            @close="removeMaterial(f)"
+          >{{ f.fileName }}</el-tag>
+        </div>
+      </div>
+      <div class="footer-buttons">
         <el-tooltip
           content="请先完成数据源 Schema 抽取"
           :disabled="schemaReady || !dsId || analyzing || generating"
@@ -236,24 +271,13 @@
         >
           <span>
             <el-button
-              type="primary"
+              type="success"
               :disabled="!canAnalyze"
               :loading="analyzing"
               @click="handleAnalyze"
-            >开始分析</el-button>
+            >先分析</el-button>
           </span>
         </el-tooltip>
-
-        <el-input
-          v-model="supplement"
-          class="supplement-input"
-          type="textarea"
-          :rows="2"
-          :disabled="!analyzeDone || generating"
-          :placeholder="analyzeDone ? '可选：补充分析意见或业务背景' : '请先完成分析后再输入补充意见'"
-          resize="none"
-        />
-
         <el-tooltip
           :content="generateDisabledReason"
           :disabled="canGenerate"
@@ -261,7 +285,7 @@
         >
           <span>
             <el-button
-              type="success"
+              type="primary"
               :disabled="!canGenerate"
               :loading="generating"
               @click="handleGenerate"
@@ -283,7 +307,9 @@ import {
   deleteOntology,
   analyzeStream,
   generateStream,
-  getBuildSession
+  getBuildSession,
+  uploadBuildMaterial,
+  deleteBuildMaterial
 } from "./api";
 
 export default {
@@ -311,6 +337,7 @@ export default {
       stepMap: {},
 
       supplement: "",
+      materials: [],
       generating: false,
       generateSuccess: false,
       deleting: false
@@ -397,6 +424,7 @@ export default {
       this.steps = [];
       this.stepMap = {};
       this.supplement = "";
+      this.materials = [];
       this.generateSuccess = false;
     },
 
@@ -436,6 +464,7 @@ export default {
         const session = res.data;
         if (session.modelId) this.modelId = session.modelId;
         if (session.userNote) this.supplement = session.userNote;
+        this.materials = session.materials || [];
 
         if (session.analyzeContent) {
           this.analyzeDone = true;
@@ -539,7 +568,7 @@ export default {
 
       try {
         await analyzeStream(
-          { dsId: this.dsId, modelId: this.modelId },
+          { dsId: this.dsId, modelId: this.modelId, userNote: this.supplement.trim() || undefined },
           (event, payload) => this.handleAnalyzeEvent(event, payload),
           (err) => { throw err; }
         );
@@ -611,7 +640,7 @@ export default {
           this.systemMessages.push(p.warning || "模型思考占用了输出额度，已将思考内容作为回答展示。");
           this.$message.warning(p.warning || "已将思考内容作为回答展示，建议提高 max_tokens");
         } else {
-          this.systemMessages.push("分析完成，可确认生成本体或补充意见后生成。");
+          this.systemMessages.push("分析完成，可确认生成本体；也可继续补充意见或上传文件后再生成。");
         }
         this.scrollBottom();
         return;
@@ -621,6 +650,38 @@ export default {
         const msg = p.message || p.content || "分析失败";
         this.$message.error(msg);
         throw new Error(msg);
+      }
+    },
+
+    async uploadMaterial(option) {
+      if (!this.dsId) {
+        this.$message.warning("请先选择数据源");
+        return;
+      }
+      const file = option.file;
+      if (!file) return;
+      if (this.materials.length >= 5) {
+        this.$message.warning("最多上传 5 个文件");
+        return;
+      }
+      try {
+        const res = await uploadBuildMaterial(this.dsId, file);
+        if (res && res.code === 200 && res.data) {
+          this.materials.push(res.data);
+          this.$message.success("已上传 " + res.data.fileName);
+        }
+      } catch (e) {
+        this.$message.error((e && e.message) || "上传失败");
+      }
+    },
+
+    async removeMaterial(file) {
+      if (!file || !file.id) return;
+      try {
+        await deleteBuildMaterial(this.dsId, file.id);
+        this.materials = this.materials.filter(m => m.id !== file.id);
+      } catch (e) {
+        this.$message.error("删除文件失败");
       }
     },
 
@@ -1137,15 +1198,42 @@ export default {
   padding: 14px 20px;
   background: #fff;
   border-top: 1px solid #ebeef5;
-}
-
-.footer-actions {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: 16px;
+}
+
+.footer-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.footer-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-bottom: 2px;
 }
 
 .supplement-input {
-  flex: 1;
+  width: 100%;
+}
+
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.file-hint {
+  font-size: 11px;
+  color: #c0c4cc;
+}
+
+.file-upload {
+  display: inline-block;
 }
 </style>
