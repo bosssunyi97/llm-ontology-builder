@@ -109,11 +109,11 @@ export default {
   }
 
   &.is-dark {
-    background: #111113;
+    background: #18181b;
     border-bottom-color: rgba(255, 255, 255, 0.06);
 
     .sidebar-title {
-      color: #f4f4f5;
+      color: #fafafa;
     }
   }
 }

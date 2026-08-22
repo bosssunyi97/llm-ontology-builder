@@ -3,7 +3,30 @@ import { useDynamicTitle } from '@/utils/dynamicTitle'
 
 const { sideTheme, showSettings, navType, tagsView, tagsIcon, fixedHeader, sidebarLogo, dynamicTitle, footerVisible, footerContent } = defaultSettings
 
-const storageSetting = JSON.parse(localStorage.getItem('layout-setting')) || ''
+const SIDEBAR_UI_VERSION = 2
+
+function readLayoutSetting() {
+  let stored = {}
+  try {
+    stored = JSON.parse(localStorage.getItem('layout-setting')) || {}
+  } catch (e) {
+    stored = {}
+  }
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    stored = {}
+  }
+  // 旧版把暗色当默认且选中态是大块实色，升级后统一回到浅色；用户仍可再手动开暗色
+  if (stored.sidebarUi !== SIDEBAR_UI_VERSION) {
+    stored.sideTheme = 'theme-light'
+    stored.sidebarUi = SIDEBAR_UI_VERSION
+    try {
+      localStorage.setItem('layout-setting', JSON.stringify(stored))
+    } catch (e) { /* ignore quota / private mode */ }
+  }
+  return stored
+}
+
+const storageSetting = readLayoutSetting()
 const state = {
   title: '',
   theme: storageSetting.theme || '#3370FF',

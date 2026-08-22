@@ -242,7 +242,8 @@ export default {
             "dynamicTitle":${this.dynamicTitle},
             "footerVisible":${this.footerVisible},
             "sideTheme":"${this.sideTheme}",
-            "theme":"${this.theme}"
+            "theme":"${this.theme}",
+            "sidebarUi":2
           }`
       )
       setTimeout(this.$modal.closeLoading(), 1000)

@@ -1,9 +1,12 @@
 #app {
   $menu-item-radius: 7px;
-  $menu-accent: var(--theme, #3370FF);
-  $menu-accent-soft: rgba(var(--theme-rgb, 51, 112, 255), 0.10);
-  $menu-accent-hover: rgba(var(--theme-rgb, 51, 112, 255), 0.05);
-  $menu-accent-opened: rgba(var(--theme-rgb, 51, 112, 255), 0.04);
+  $menu-accent: #{'var(--theme, #3370FF)'};
+  $menu-accent-soft: #{'rgba(var(--theme-rgb), 0.10)'};
+  $menu-accent-hover: #{'rgba(var(--theme-rgb), 0.05)'};
+  $menu-accent-opened: #{'rgba(var(--theme-rgb), 0.04)'};
+  $menu-accent-soft-fallback: rgba(51, 112, 255, 0.10);
+  $menu-accent-hover-fallback: rgba(51, 112, 255, 0.05);
+  $menu-accent-opened-fallback: rgba(51, 112, 255, 0.04);
 
   .main-container {
     height: 100%;
@@ -124,6 +127,7 @@
       }
 
       &:hover {
+        background-color: $menu-accent-hover-fallback !important;
         background-color: $menu-accent-hover !important;
         color: rgba(15, 23, 42, 0.88) !important;
       }
@@ -149,6 +153,7 @@
     .el-submenu.is-opened > .el-submenu__title {
       color: rgba(15, 23, 42, 0.88) !important;
       font-weight: 600;
+      background-color: $menu-accent-opened-fallback !important;
       background-color: $menu-accent-opened !important;
 
       i.el-submenu__icon-arrow {
@@ -156,6 +161,7 @@
       }
 
       &:hover {
+        background-color: $menu-accent-hover-fallback !important;
         background-color: $menu-accent-hover !important;
       }
     }
@@ -178,6 +184,7 @@
       color: rgba(15, 23, 42, 0.48) !important;
 
       &:hover {
+        background-color: $menu-accent-hover-fallback !important;
         background-color: $menu-accent-hover !important;
         color: rgba(15, 23, 42, 0.78) !important;
       }
@@ -185,6 +192,7 @@
 
     // 选中态：短竖线 + 极浅主色底 + 字色加深
     .el-menu-item.is-active {
+      background-color: $menu-accent-soft-fallback !important;
       background-color: $menu-accent-soft !important;
       color: $menu-accent !important;
       font-weight: 600;
@@ -194,6 +202,7 @@
       }
 
       &:hover {
+        background-color: $menu-accent-soft-fallback !important;
         background-color: $menu-accent-soft !important;
         color: $menu-accent !important;
       }
@@ -219,18 +228,18 @@
       }
     }
 
-    // 暗色侧边栏
+    // 暗色侧边栏：中性灰底 + 白叠加，不用主色大色块
     &.theme-dark {
       background-color: $base-menu-background;
-      border-right-color: rgba(255, 255, 255, 0.06);
+      border-right-color: rgba(255, 255, 255, 0.07);
 
       .el-menu-item,
       .el-submenu__title {
-        color: $base-menu-color !important;
+        color: rgba(255, 255, 255, 0.68) !important;
 
         &:hover {
-          background-color: rgba(255, 255, 255, 0.05) !important;
-          color: rgba(255, 255, 255, 0.88) !important;
+          background-color: rgba(255, 255, 255, 0.045) !important;
+          color: rgba(255, 255, 255, 0.92) !important;
         }
 
         i.el-submenu__icon-arrow {
@@ -239,16 +248,21 @@
       }
 
       .el-submenu.is-opened > .el-submenu__title {
-        color: rgba(255, 255, 255, 0.88) !important;
-        background-color: rgba(255, 255, 255, 0.04) !important;
+        color: rgba(255, 255, 255, 0.92) !important;
+        font-weight: 600;
+        background-color: rgba(255, 255, 255, 0.035) !important;
 
         i.el-submenu__icon-arrow {
           color: rgba(255, 255, 255, 0.45);
         }
+
+        &:hover {
+          background-color: rgba(255, 255, 255, 0.05) !important;
+        }
       }
 
       .el-submenu.is-active > .el-submenu__title {
-        color: rgba(255, 255, 255, 0.88) !important;
+        color: rgba(255, 255, 255, 0.92) !important;
       }
 
       .nest-menu .el-submenu > .el-submenu__title,
@@ -256,27 +270,29 @@
         color: rgba(255, 255, 255, 0.42) !important;
 
         &:hover {
-          background-color: rgba(255, 255, 255, 0.05) !important;
-          color: rgba(255, 255, 255, 0.78) !important;
+          background-color: rgba(255, 255, 255, 0.045) !important;
+          color: rgba(255, 255, 255, 0.82) !important;
         }
       }
 
       .el-menu-item.is-active {
-        background-color: rgba(var(--theme-rgb, 51, 112, 255), 0.16) !important;
-        color: #f4f4f5 !important;
+        background-color: rgba(255, 255, 255, 0.08) !important;
+        color: #fafafa !important;
+        box-shadow: none !important;
+        border: none !important;
 
         .svg-icon {
-          color: #f4f4f5 !important;
+          color: #fafafa !important;
         }
 
         &:hover {
-          background-color: rgba(var(--theme-rgb, 51, 112, 255), 0.16) !important;
-          color: #f4f4f5 !important;
+          background-color: rgba(255, 255, 255, 0.08) !important;
+          color: #fafafa !important;
         }
       }
 
       .el-submenu .el-menu-item.is-active {
-        color: #f4f4f5 !important;
+        color: #fafafa !important;
       }
     }
   }
@@ -332,6 +348,7 @@
       }
 
       .el-submenu.is-active > .el-submenu__title {
+        background-color: $menu-accent-soft-fallback !important;
         background-color: $menu-accent-soft !important;
         color: $menu-accent !important;
 
@@ -353,11 +370,11 @@
       }
 
       &.theme-dark .el-submenu.is-active > .el-submenu__title {
-        background-color: rgba(var(--theme-rgb, 51, 112, 255), 0.16) !important;
-        color: #f4f4f5 !important;
+        background-color: rgba(255, 255, 255, 0.08) !important;
+        color: #fafafa !important;
 
         .svg-icon {
-          color: #f4f4f5 !important;
+          color: #fafafa !important;
         }
       }
     }
@@ -429,12 +446,14 @@
     transition: background-color 160ms ease-out, color 160ms ease-out;
 
     &:hover {
-      background-color: rgba(var(--theme-rgb, 51, 112, 255), 0.05) !important;
+      background-color: rgba(51, 112, 255, 0.05) !important;
+      background-color: #{'rgba(var(--theme-rgb), 0.05)'} !important;
     }
 
     &.is-active {
       position: relative;
-      background-color: rgba(var(--theme-rgb, 51, 112, 255), 0.10) !important;
+      background-color: rgba(51, 112, 255, 0.10) !important;
+      background-color: #{'rgba(var(--theme-rgb), 0.10)'} !important;
       color: var(--theme, #3370FF) !important;
       font-weight: 600;
 
