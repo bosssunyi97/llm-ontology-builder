@@ -1,4 +1,5 @@
 <template>
+  <div>
   <transition name="studio-fade">
     <div v-if="visible" class="studio-overlay" @click.self="onCancel">
       <div class="studio-dialog" v-loading="loading">
@@ -24,6 +25,7 @@
             </div>
           </div>
           <div class="head-actions">
+            <el-button type="danger" size="small" :disabled="loading || saving" @click="reanalyzeVisible = true">重新分析</el-button>
             <el-button size="small" @click="onCancel">取消</el-button>
             <el-button type="primary" size="small" :loading="saving" @click="onSave">保存</el-button>
           </div>
@@ -219,10 +221,23 @@
       </div>
     </div>
   </transition>
+
+    <ObjectReanalyzeDialog
+      :visible="reanalyzeVisible"
+      :ds-id="dsId"
+      :object-code="objectCode"
+      :object-name="form.name"
+      :table-name="form.primaryTable || form.table"
+      :property-count="props.length"
+      @close="reanalyzeVisible = false"
+      @applied="onReanalyzed"
+    />
+  </div>
 </template>
 
 <script>
 import { getOntologyObject, updateOntologyObject } from "../api";
+import ObjectReanalyzeDialog from "./ObjectReanalyzeDialog";
 
 const ROLE_OPTIONS = [
   { value: "IDENTIFIER", label: "标识" },
@@ -236,6 +251,7 @@ const ROLE_OPTIONS = [
 
 export default {
   name: "ObjectStudio",
+  components: { ObjectReanalyzeDialog },
   props: {
     visible: { type: Boolean, default: false },
     dsId: { type: [String, Number], default: null },
@@ -247,6 +263,7 @@ export default {
     return {
       loading: false,
       saving: false,
+      reanalyzeVisible: false,
       keyword: "",
       roleFilter: "",
       roleOptions: ROLE_OPTIONS,
@@ -274,6 +291,7 @@ export default {
   watch: {
     visible(val) {
       if (val) this.load();
+      else this.reanalyzeVisible = false;
     },
     objectCode() {
       if (this.visible) this.load();
@@ -317,46 +335,58 @@ export default {
         const res = await getOntologyObject({ dsId: this.dsId, objectCode: this.objectCode });
         const data = res && res.data;
         const doc = (data && data.objectJson) || {};
-        this.rawDoc = JSON.parse(JSON.stringify(doc));
-        const obj = doc.object || {};
-        const semantic = obj.semantic || {};
-        const grounding = obj.grounding || {};
-        const rules = obj.rules || {};
-        this.form = {
-          name: obj.name || "",
-          domainId: obj.domainId || "",
-          description: obj.description || "",
-          businessDefinition: semantic.businessDefinition || "",
-          synonyms: [...(semantic.synonyms || [])],
-          schema: grounding.schema || "",
-          primaryTable: grounding.primaryTable || obj.table || "",
-          table: obj.table || grounding.primaryTable || "",
-          pkColumn: (grounding.primaryKey && grounding.primaryKey.column) || "",
-          bkColumn: (grounding.businessKey && grounding.businessKey.column) || "",
-          defaultFilter: rules.defaultFilter || "",
-          deletedField: rules.deletedField || "",
-          deletedValue: rules.deletedValue || ""
-        };
-        this.props = (obj.properties || []).map((p, i) => ({
-          _key: p.id || ("p_" + i),
-          _open: false,
-          id: p.id,
-          name: p.name || "",
-          role: p.role || "ATTRIBUTE",
-          description: (p.semantic && p.semantic.description) || "",
-          synonyms: [...((p.semantic && p.semantic.synonyms) || [])],
-          column: (p.physical && p.physical.column) || "",
-          dataType: (p.physical && p.physical.dataType) || "",
-          nullable: p.physical ? !!p.physical.nullable : true,
-          length: p.physical && p.physical.length != null ? String(p.physical.length) : "",
-          raw: p
-        }));
+        this.applyDoc(doc);
       } catch (e) {
         this.$message.error("加载对象详情失败");
         console.error(e);
       } finally {
         this.loading = false;
       }
+    },
+    applyDoc(doc) {
+      this.rawDoc = JSON.parse(JSON.stringify(doc || {}));
+      const obj = (doc && doc.object) || {};
+      const semantic = obj.semantic || {};
+      const grounding = obj.grounding || {};
+      const rules = obj.rules || {};
+      this.form = {
+        name: obj.name || "",
+        domainId: obj.domainId || "",
+        description: obj.description || "",
+        businessDefinition: semantic.businessDefinition || "",
+        synonyms: [...(semantic.synonyms || [])],
+        schema: grounding.schema || "",
+        primaryTable: grounding.primaryTable || obj.table || "",
+        table: obj.table || grounding.primaryTable || "",
+        pkColumn: (grounding.primaryKey && grounding.primaryKey.column) || "",
+        bkColumn: (grounding.businessKey && grounding.businessKey.column) || "",
+        defaultFilter: rules.defaultFilter || "",
+        deletedField: rules.deletedField || "",
+        deletedValue: rules.deletedValue || ""
+      };
+      this.props = (obj.properties || []).map((p, i) => ({
+        _key: p.id || ("p_" + i),
+        _open: false,
+        id: p.id,
+        name: p.name || "",
+        role: p.role || "ATTRIBUTE",
+        description: (p.semantic && p.semantic.description) || "",
+        synonyms: [...((p.semantic && p.semantic.synonyms) || [])],
+        column: (p.physical && p.physical.column) || "",
+        dataType: (p.physical && p.physical.dataType) || "",
+        nullable: p.physical ? !!p.physical.nullable : true,
+        length: p.physical && p.physical.length != null ? String(p.physical.length) : "",
+        raw: p
+      }));
+    },
+    onReanalyzed(objectJson) {
+      this.reanalyzeVisible = false;
+      if (objectJson) {
+        this.applyDoc(objectJson);
+      } else {
+        this.load();
+      }
+      this.$emit("saved");
     },
     buildPayload() {
       const doc = this.rawDoc ? JSON.parse(JSON.stringify(this.rawDoc)) : { ontologyVersion: "1.0" };
@@ -444,6 +474,7 @@ export default {
       }
     },
     onCancel() {
+      if (this.reanalyzeVisible) return;
       this.$emit("close");
     }
   }
@@ -481,6 +512,12 @@ export default {
   align-items: flex-start;
   padding: 22px 28px 16px;
   border-bottom: 1px solid #f0f0f0;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .kicker {

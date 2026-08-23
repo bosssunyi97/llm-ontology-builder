@@ -117,6 +117,24 @@ export function generateStream(data, onEvent, onError) {
   );
 }
 
+export function reanalyzeObjectAnalyzeStream(data, onEvent, onError) {
+  return postSse(
+    "/ontology/build/reanalyze-object/analyze/stream",
+    data,
+    (event, payload) => onEvent(event, payload),
+    onError
+  );
+}
+
+export function reanalyzeObjectGenerateStream(data, onEvent, onError) {
+  return postSse(
+    "/ontology/build/reanalyze-object/generate/stream",
+    data,
+    (event, payload) => onEvent(event, payload),
+    onError
+  );
+}
+
 export function uploadBuildMaterial(dsId, file) {
   const form = new FormData();
   form.append("file", file);

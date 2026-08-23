@@ -4,11 +4,13 @@ import com.cmict.frame.core.model.HttpResult;
 import com.cmict.frame.mybatisplus.controller.BaseController;
 import com.cmict.ontology.model.dto.OntologyAnalyzeDTO;
 import com.cmict.ontology.model.dto.OntologyGenerateDTO;
+import com.cmict.ontology.model.dto.OntologyObjectReanalyzeDTO;
 import com.cmict.ontology.model.vo.OntologyBuildMaterialVO;
 import com.cmict.ontology.model.vo.OntologyChatSessionVO;
 import com.cmict.ontology.model.vo.SchemaReadyVO;
 import com.cmict.ontology.service.IOntologyBuildService;
 import com.cmict.ontology.service.IOntologyMaterialService;
+import com.cmict.ontology.service.OntologyObjectReanalyzeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,6 +37,7 @@ public class OntologyBuildController extends BaseController {
 
     private final IOntologyBuildService ontologyBuildService;
     private final IOntologyMaterialService ontologyMaterialService;
+    private final OntologyObjectReanalyzeService ontologyObjectReanalyzeService;
 
     @Operation(summary = "检查 Schema 是否就绪")
     @GetMapping("/schema-ready")
@@ -58,6 +61,18 @@ public class OntologyBuildController extends BaseController {
     @PostMapping(value = "/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter generateStream(@Valid @RequestBody OntologyGenerateDTO dto) {
         return ontologyBuildService.generateStream(dto);
+    }
+
+    @Operation(summary = "单对象初步分析（SSE）")
+    @PostMapping(value = "/reanalyze-object/analyze/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter reanalyzeObjectAnalyze(@Valid @RequestBody OntologyObjectReanalyzeDTO dto) {
+        return ontologyObjectReanalyzeService.analyzeStream(dto);
+    }
+
+    @Operation(summary = "单对象重新生成（SSE）")
+    @PostMapping(value = "/reanalyze-object/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter reanalyzeObjectGenerate(@Valid @RequestBody OntologyObjectReanalyzeDTO dto) {
+        return ontologyObjectReanalyzeService.generateStream(dto);
     }
 
     @Operation(summary = "上传构建补充材料")

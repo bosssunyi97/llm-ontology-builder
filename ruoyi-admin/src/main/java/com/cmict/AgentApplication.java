@@ -18,12 +18,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 )
 
 
-public class RuoYiApplication
+public class AgentApplication
 {
     public static void main(String[] args)
     {
         // System.setProperty("spring.devtools.restart.enabled", "false");
-        SpringApplication.run(RuoYiApplication.class, args);
+        SpringApplication.run(AgentApplication.class, args);
         System.out.println("(♥◠‿◠)ﾉﾞ  指标数据启动成功 ");
     }
 }

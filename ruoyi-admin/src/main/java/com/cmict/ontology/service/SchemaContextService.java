@@ -86,6 +86,101 @@ public class SchemaContextService {
         return sb.toString();
     }
 
+    /**
+     * 单对象重分析：只拼该表的完整字段（含注释、主键、枚举）。
+     */
+    public String buildSchemaTextForTable(String dsId, String tableName) {
+        if (StrUtil.isBlank(tableName)) {
+            return "";
+        }
+        DataSourceObject matched = findObjectByTable(dsId, tableName);
+        if (matched == null) {
+            return buildSchemaTextForTables(dsId, List.of(tableName));
+        }
+        Map<String, List<DataSourceObjectProperty>> propMap = listProperties(dsId).stream()
+                .collect(Collectors.groupingBy(DataSourceObjectProperty::getObjectId));
+        StringBuilder sb = new StringBuilder();
+        sb.append("# 当前对象对应表（扫描结果）\n");
+        appendTableBlock(sb, matched, propMap.getOrDefault(matched.getId(), List.of()));
+        return sb.toString();
+    }
+
+    public DataSourceObject findObjectByTable(String dsId, String tableName) {
+        if (StrUtil.isBlank(tableName)) {
+            return null;
+        }
+        String needle = tableName.trim();
+        String shortName = needle.contains(".") ? needle.substring(needle.lastIndexOf('.') + 1) : needle;
+        return listObjects(dsId).stream()
+                .filter(o -> tableMatches(o, needle, shortName))
+                .findFirst()
+                .orElse(null);
+    }
+
+    public List<DataSourceObjectProperty> listColumnsForTable(String dsId, String tableName) {
+        DataSourceObject matched = findObjectByTable(dsId, tableName);
+        if (matched == null) {
+            return List.of();
+        }
+        return listProperties(dsId).stream()
+                .filter(p -> matched.getId().equals(p.getObjectId()))
+                .sorted(Comparator.comparing(p -> p.getOrdinalPosition() != null ? p.getOrdinalPosition() : 0))
+                .toList();
+    }
+
+    private boolean tableMatches(DataSourceObject obj, String needle, String shortName) {
+        String full = StrUtil.isNotBlank(obj.getTableSchema())
+                ? obj.getTableSchema() + "." + obj.getTableName()
+                : obj.getTableName();
+        return equalsIgnore(obj.getTableName(), shortName)
+                || equalsIgnore(obj.getResourceName(), needle)
+                || equalsIgnore(full, needle);
+    }
+
+    private boolean equalsIgnore(String a, String b) {
+        return StrUtil.isNotBlank(a) && StrUtil.isNotBlank(b) && a.equalsIgnoreCase(b);
+    }
+
+    private void appendTableBlock(StringBuilder sb, DataSourceObject obj, List<DataSourceObjectProperty> props) {
+        sb.append("## TABLE: ");
+        if (StrUtil.isNotBlank(obj.getTableSchema())) {
+            sb.append(obj.getTableSchema()).append(".");
+        }
+        sb.append(obj.getTableName()).append("\n");
+        if (StrUtil.isNotBlank(obj.getTableComment())) {
+            sb.append("comment: ").append(obj.getTableComment()).append("\n");
+        }
+        if (StrUtil.isNotBlank(obj.getLabel())) {
+            sb.append("label: ").append(obj.getLabel()).append("\n");
+        }
+        if (StrUtil.isNotBlank(obj.getDescription())) {
+            sb.append("description: ").append(obj.getDescription()).append("\n");
+        }
+        List<DataSourceObjectProperty> sorted = new java.util.ArrayList<>(props);
+        sorted.sort(Comparator.comparing(p -> p.getOrdinalPosition() != null ? p.getOrdinalPosition() : 0));
+        for (DataSourceObjectProperty prop : sorted) {
+            sb.append("- COLUMN: ").append(prop.getColumnName())
+                    .append(" | type=").append(prop.getDataType());
+            if (Integer.valueOf(1).equals(prop.getIsPk())) {
+                sb.append(" | PK");
+            }
+            if (Integer.valueOf(0).equals(prop.getIsNullable())) {
+                sb.append(" | NOT NULL");
+            }
+            if (StrUtil.isNotBlank(prop.getColumnComment())) {
+                sb.append(" | comment=").append(prop.getColumnComment());
+            }
+            if (StrUtil.isNotBlank(prop.getDescription())) {
+                sb.append(" | desc=").append(prop.getDescription());
+            }
+            if (StrUtil.isNotBlank(prop.getEnumValues())) {
+                sb.append(" | enum=").append(prop.getEnumValues());
+            }
+            sb.append("\n");
+        }
+        sb.append("\n");
+    }
+
     public String buildSchemaTextForTables(String dsId, List<String> tables) {
         if (tables == null || tables.isEmpty()) {
             return buildSchemaText(dsId);
