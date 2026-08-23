@@ -13,6 +13,8 @@ public interface IOntologyAppService {
 
     String connectorFileName(String dsId);
 
+    void rotateCredential(String dsId);
+
     OntologyAppObjectsVO getObjects(String authorization, OntologyAppObjectsDTO dto);
 
     OntologyAppSqlVO executeSql(String authorization, OntologyAppSqlDTO dto);

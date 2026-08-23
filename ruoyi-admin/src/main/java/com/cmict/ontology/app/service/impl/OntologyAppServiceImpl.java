@@ -2,10 +2,12 @@ package com.cmict.ontology.app.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cmict.dbapi.entity.DataSource;
 import com.cmict.dbapi.service.IDataSourceService;
 import com.cmict.dbapi.service.ISqlExecutingService;
 import com.cmict.frame.container.exception.ParamErrorException;
+import com.cmict.frame.container.util.AuthInfoUtil;
 import com.cmict.ontology.app.config.OntologyAppProperties;
 import com.cmict.ontology.app.model.dto.OntologyAppObjectsDTO;
 import com.cmict.ontology.app.model.dto.OntologyAppSqlDTO;
@@ -26,8 +28,10 @@ import com.cmict.ontology.service.IOntologyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -49,17 +53,25 @@ public class OntologyAppServiceImpl implements IOntologyAppService {
     private final OntologyAppProperties properties;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public byte[] buildConnectorZip(String dsId, String publicBaseUrl) {
         OntologyMacro macro = requirePublished(dsId);
         DataSource ds = dataSourceService.getById(dsId);
         String dsName = ds == null ? null : ds.getDsName();
-        String token = tokenService.issue(macro);
+        String token = ensureConnectorToken(macro);
         return OntologyConnectorPackager.zip(macro, dsName, token, publicBaseUrl);
     }
 
     @Override
     public String connectorFileName(String dsId) {
         return OntologyConnectorPackager.fileName(requirePublished(dsId));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rotateCredential(String dsId) {
+        OntologyMacro macro = requirePublished(dsId);
+        persistToken(macro, tokenService.createToken(macro.getDsId()));
     }
 
     @Override
@@ -280,6 +292,28 @@ public class OntologyAppServiceImpl implements IOntologyAppService {
 
     private String str(Object value) {
         return value == null ? null : String.valueOf(value);
+    }
+
+    private String ensureConnectorToken(OntologyMacro macro) {
+        if (StrUtil.isNotBlank(macro.getConnectorToken())) {
+            return macro.getConnectorToken();
+        }
+        String token = tokenService.legacyToken(macro);
+        if (StrUtil.isBlank(token)) {
+            token = tokenService.createToken(macro.getDsId());
+        }
+        return persistToken(macro, token);
+    }
+
+    private String persistToken(OntologyMacro macro, String token) {
+        Date now = new Date();
+        macroMapper.update(null, new LambdaUpdateWrapper<OntologyMacro>()
+                .eq(OntologyMacro::getId, macro.getId())
+                .set(OntologyMacro::getConnectorToken, token)
+                .set(OntologyMacro::getUpdateTime, now)
+                .set(OntologyMacro::getModifier, AuthInfoUtil.getNickName()));
+        macro.setConnectorToken(token);
+        return token;
     }
 
     private OntologyMacro requirePublished(String dsId) {

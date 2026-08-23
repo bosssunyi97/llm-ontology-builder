@@ -3,6 +3,7 @@ package com.cmict.ontology.app;
 import com.cmict.common.annotation.Anonymous;
 import com.cmict.frame.container.exception.ParamErrorException;
 import com.cmict.frame.core.model.HttpResult;
+import com.cmict.ontology.app.model.dto.OntologyAppCredentialDTO;
 import com.cmict.ontology.app.model.dto.OntologyAppObjectsDTO;
 import com.cmict.ontology.app.model.dto.OntologyAppSqlDTO;
 import com.cmict.ontology.app.model.vo.OntologyAppObjectsVO;
@@ -47,6 +48,13 @@ public class OntologyAppController {
         response.setContentLength(zip.length);
         response.getOutputStream().write(zip);
         response.getOutputStream().flush();
+    }
+
+    @Operation(summary = "更新连接器凭证")
+    @PostMapping("/credential")
+    public HttpResult<Void> rotateCredential(@Valid @RequestBody OntologyAppCredentialDTO dto) {
+        ontologyAppService.rotateCredential(dto.getDsId());
+        return HttpResult.success();
     }
 
     @Anonymous

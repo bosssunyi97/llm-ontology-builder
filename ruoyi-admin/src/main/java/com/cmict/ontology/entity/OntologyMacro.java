@@ -71,6 +71,8 @@ public class OntologyMacro extends Model<OntologyMacro> {
     @JsonFormat(timezone = "GMT+8", pattern = DatePattern.NORM_DATETIME_PATTERN)
     @Schema(description = "发布时间")
     private Date publishTime;
+    @Schema(description = "连接器凭证")
+    private String connectorToken;
     @DateTimeFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
     @JsonFormat(timezone = "GMT+8", pattern = DatePattern.NORM_DATETIME_PATTERN)
     private Date createTime;

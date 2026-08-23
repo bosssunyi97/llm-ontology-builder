@@ -85,3 +85,12 @@ export function ontologyConnectorUrl(dsId, publicBaseUrl) {
   return "/ontology/app/connector?dsId=" + encodeURIComponent(dsId)
     + "&publicBaseUrl=" + encodeURIComponent(publicBaseUrl || "");
 }
+
+/** 更新连接器凭证（会使已发放连接器失效） */
+export function rotateOntologyCredential(data) {
+  return request({
+    url: "/ontology/app/credential",
+    method: "post",
+    data
+  });
+}

@@ -9,10 +9,13 @@ import org.springframework.stereotype.Component;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.HexFormat;
 
 @Component
 public class OntologyAppTokenService {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final OntologyAppProperties properties;
 
@@ -20,9 +23,22 @@ public class OntologyAppTokenService {
         this.properties = properties;
     }
 
-    public String issue(OntologyMacro macro) {
-        if (macro == null || macro.getPublishTime() == null) {
-            throw new ParamErrorException("本体未发布，无法签发连接器凭证");
+    public String createToken(String dsId) {
+        if (StrUtil.isBlank(dsId)) {
+            throw new ParamErrorException("数据源ID不能为空");
+        }
+        byte[] nonce = new byte[16];
+        RANDOM.nextBytes(nonce);
+        return dsId + "." + HexFormat.of().formatHex(nonce);
+    }
+
+    /**
+     * 兼容尚未落库的旧凭证：历史上由 dsId + 发布时间 HMAC 签发。
+     * 仅用于首次读取时迁入 connector_token，不再用于轮换。
+     */
+    public String legacyToken(OntologyMacro macro) {
+        if (macro == null || StrUtil.isBlank(macro.getDsId()) || macro.getPublishTime() == null) {
+            return null;
         }
         return macro.getDsId() + "." + sign(macro.getDsId(), macro.getPublishTime().getTime());
     }
@@ -34,7 +50,6 @@ public class OntologyAppTokenService {
             throw new ParamErrorException("连接器凭证格式错误");
         }
         String dsId = token.substring(0, dot);
-        String sign = token.substring(dot + 1);
         if (StrUtil.isNotBlank(bodyDsId) && !dsId.equals(bodyDsId)) {
             throw new ParamErrorException("连接器凭证与数据源不匹配");
         }
@@ -43,9 +58,12 @@ public class OntologyAppTokenService {
 
     public void verify(OntologyMacro macro, String authorization) {
         String token = extractToken(authorization);
-        String expected = issue(macro);
-        if (!expected.equals(token)) {
-            throw new ParamErrorException("连接器凭证无效或已失效，请重新生成连接器");
+        String expected = macro.getConnectorToken();
+        if (StrUtil.isBlank(expected)) {
+            expected = legacyToken(macro);
+        }
+        if (StrUtil.isBlank(expected) || !expected.equals(token)) {
+            throw new ParamErrorException("连接器凭证无效或已失效，请使用最新凭证重新生成连接器");
         }
     }
 

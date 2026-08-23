@@ -107,7 +107,7 @@ MCP **由本体构建平台托管**（HTTP / SSE）。zip 里放的是**客户�
 |----|------|
 | 生成时机 | 仅已发布本体可下载 |
 | MD 来源 | 宏观 MD **模板引擎确定性渲染**，不调 LLM 再写一遍 |
-| 刷新 | 本体重新发布后，必须重新生成 zip；Skill 是发布快照 |
+| 刷新 | 本体重新发布后建议重新生成 zip（Skill 是发布快照）；凭证不变。只有「更新凭证」才会让旧包鉴权失效 |
 | 鉴权 | 每份连接器带独立 token（或绑定该 `dsId` 的访问凭证），写入 `mcp.json`，**不要**写平台管理员账号 |
 
 `mcp.json` 形态示例（Cursor / 通用 MCP 客户端）：
@@ -303,13 +303,14 @@ FastGPT 往往没有 Cursor 同款 Skill/MCP。等价接法：
 | 能力 | 入口 | 鉴权 |
 |------|------|------|
 | 生成连接器 zip | `GET /ontology/app/connector?dsId=` | 登录用户（本体应用页按钮） |
+| 更新连接器凭证 | `POST /ontology/app/credential` | 登录用户（本体应用页按钮） |
 | 批量对象明细 | `POST /ontology/app/objects` | 连接器 Bearer token（可匿名） |
 | 只读 SQL | `POST /ontology/app/sql` | 连接器 Bearer token（可匿名） |
 | MCP JSON-RPC | `POST /ontology/app/mcp` | 连接器 Bearer token（可匿名） |
 
 代码在独立模块 `com.cmict.ontology.app`。SQL 执行复用指标平台 `ISqlExecutingService.queryList`，前面加发布态 / 只读 / 表白名单检查。
 
-连接器 token 用 `dsId + 发布时间` HMAC 签发，取消发布或重新发布后旧包失效。
+连接器凭证存在 `t_ontology_macro.connector_token`。「生成连接器」只打包当前凭证，不轮换；首次生成时若库中为空，会签发一次并写入。「更新凭证」才会轮换，旧 zip 立即失效，需重新生成连接器。取消发布或重新发布不改凭证。
 
 生成连接器时由用户填写平台访问地址（弹窗默认填当前访问域名 + API 前缀），写入 zip 里的 `mcp.json`。
 

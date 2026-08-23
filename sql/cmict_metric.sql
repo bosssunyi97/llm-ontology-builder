@@ -3662,6 +3662,7 @@ CREATE TABLE `t_ontology_macro` (
   `remark` varchar(500) DEFAULT NULL,
   `published` int DEFAULT '0' COMMENT '是否已发布：0未发布 1已发布',
   `publish_time` datetime DEFAULT NULL COMMENT '发布时间',
+  `connector_token` varchar(128) DEFAULT NULL COMMENT '连接器凭证',
   `create_time` datetime DEFAULT NULL,
   `update_time` datetime DEFAULT NULL,
   `deleted` int DEFAULT '0',

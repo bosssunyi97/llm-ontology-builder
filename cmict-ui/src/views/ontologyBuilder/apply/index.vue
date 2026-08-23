@@ -48,10 +48,11 @@
           </template>
         </el-table-column>
         <el-table-column label="发布时间" prop="publishTime" width="170" />
-        <el-table-column label="操作" align="center" width="220" fixed="right">
+        <el-table-column label="操作" align="center" width="300" fixed="right">
           <template slot-scope="scope">
             <el-button size="mini" type="text" icon="el-icon-view" @click="goPreview(scope.row)">预览</el-button>
             <el-button size="mini" type="text" icon="el-icon-download" @click="openConnectorDialog(scope.row)">生成连接器</el-button>
+            <el-button size="mini" type="text" icon="el-icon-unlock" @click="handleRotateCredential(scope.row)">更新凭证</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -74,7 +75,7 @@
             placeholder="例如 https://example.com/dev-api"
             clearable
           />
-          <div class="form-tip">写入连接器，外部 Agent 将用此地址调用本平台。默认已填当前访问地址。</div>
+          <div class="form-tip">写入连接器，外部 Agent 将用此地址调用本平台。默认已填当前访问地址。生成连接器不会更换凭证。</div>
         </el-form-item>
       </el-form>
       <div slot="footer" class="dialog-footer">
@@ -86,7 +87,7 @@
 </template>
 
 <script>
-import { listPublishedOntology, ontologyConnectorUrl } from "../api";
+import { listPublishedOntology, ontologyConnectorUrl, rotateOntologyCredential } from "../api";
 
 export default {
   name: "OntologyApply",
@@ -192,6 +193,23 @@ export default {
         this.$download.zip(ontologyConnectorUrl(this.connectorRow.dsId, url), name + "-connector.zip");
         this.connectorVisible = false;
       });
+    },
+    handleRotateCredential(row) {
+      if (!row || !row.dsId) {
+        return;
+      }
+      this.$confirm("更新凭证后，已发放的连接器将立即失效，需要重新「生成连接器」才能继续使用。确定更新？", "更新凭证", {
+        type: "warning"
+      }).then(async () => {
+        try {
+          const res = await rotateOntologyCredential({ dsId: row.dsId });
+          if (res && res.code === 200) {
+            this.$message.success("凭证已更新，请重新生成连接器");
+          }
+        } catch (e) {
+          this.$message.error((e && e.message) || "更新凭证失败");
+        }
+      }).catch(() => {});
     }
   }
 };
