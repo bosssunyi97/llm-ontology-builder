@@ -79,3 +79,9 @@ export function listPublishedOntology() {
     method: "get"
   });
 }
+
+/** 下载连接器 zip */
+export function ontologyConnectorUrl(dsId, publicBaseUrl) {
+  return "/ontology/app/connector?dsId=" + encodeURIComponent(dsId)
+    + "&publicBaseUrl=" + encodeURIComponent(publicBaseUrl || "");
+}

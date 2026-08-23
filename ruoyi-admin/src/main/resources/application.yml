@@ -177,6 +177,14 @@ xss:
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
 
+# 本体应用（外部 Agent 连接器）
+ontology:
+  app:
+    token-secret: OntologyApp@2026
+    max-objects: 10
+    default-max-rows: 200
+    hard-max-rows: 1000
+
 # Agent AI 配置
 agent:
   llm:

@@ -48,9 +48,10 @@
           </template>
         </el-table-column>
         <el-table-column label="发布时间" prop="publishTime" width="170" />
-        <el-table-column label="操作" align="center" width="120" fixed="right">
+        <el-table-column label="操作" align="center" width="220" fixed="right">
           <template slot-scope="scope">
             <el-button size="mini" type="text" icon="el-icon-view" @click="goPreview(scope.row)">预览</el-button>
+            <el-button size="mini" type="text" icon="el-icon-download" @click="openConnectorDialog(scope.row)">生成连接器</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -58,11 +59,34 @@
         暂无已发布本体，请先在「本体预览」中发布
       </div>
     </el-card>
+
+    <el-dialog
+      title="生成连接器"
+      :visible.sync="connectorVisible"
+      width="560px"
+      append-to-body
+      @closed="onConnectorClosed"
+    >
+      <el-form ref="connectorForm" :model="connectorForm" :rules="connectorRules" label-width="120px" size="small">
+        <el-form-item label="平台访问地址" prop="publicBaseUrl">
+          <el-input
+            v-model="connectorForm.publicBaseUrl"
+            placeholder="例如 https://example.com/dev-api"
+            clearable
+          />
+          <div class="form-tip">写入连接器，外部 Agent 将用此地址调用本平台。默认已填当前访问地址。</div>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click="connectorVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmDownloadConnector">下载</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script>
-import { listPublishedOntology } from "../api";
+import { listPublishedOntology, ontologyConnectorUrl } from "../api";
 
 export default {
   name: "OntologyApply",
@@ -73,6 +97,27 @@ export default {
       queryParams: {
         ontologyName: "",
         dsName: ""
+      },
+      connectorVisible: false,
+      connectorRow: null,
+      connectorForm: {
+        publicBaseUrl: ""
+      },
+      connectorRules: {
+        publicBaseUrl: [
+          { required: true, message: "请输入平台访问地址", trigger: "blur" },
+          {
+            validator: (rule, value, callback) => {
+              const url = (value || "").trim();
+              if (!/^https?:\/\//i.test(url)) {
+                callback(new Error("地址必须以 http:// 或 https:// 开头"));
+                return;
+              }
+              callback();
+            },
+            trigger: "blur"
+          }
+        ]
       }
     };
   },
@@ -91,6 +136,15 @@ export default {
     this.getList();
   },
   methods: {
+    currentPlatformUrl() {
+      const origin = window.location.origin;
+      const base = process.env.VUE_APP_BASE_API || "";
+      if (/^https?:\/\//i.test(base)) {
+        return String(base).replace(/\/$/, "");
+      }
+      const prefix = base ? (base.startsWith("/") ? base : "/" + base) : "";
+      return (origin + prefix).replace(/\/$/, "");
+    },
     async getList() {
       this.loading = true;
       try {
@@ -114,6 +168,30 @@ export default {
     },
     goPreview(row) {
       this.$router.push({ path: "/ontologyBuilder/preview", query: { dsId: row.dsId } });
+    },
+    openConnectorDialog(row) {
+      this.connectorRow = row;
+      this.connectorForm.publicBaseUrl = this.currentPlatformUrl();
+      this.connectorVisible = true;
+      this.$nextTick(() => {
+        if (this.$refs.connectorForm) {
+          this.$refs.connectorForm.clearValidate();
+        }
+      });
+    },
+    onConnectorClosed() {
+      this.connectorRow = null;
+    },
+    confirmDownloadConnector() {
+      this.$refs.connectorForm.validate(valid => {
+        if (!valid || !this.connectorRow) {
+          return;
+        }
+        const name = (this.connectorRow.ontologyName || "ontology").replace(/[\\/:*?"<>|]/g, "_");
+        const url = this.connectorForm.publicBaseUrl.trim().replace(/\/$/, "");
+        this.$download.zip(ontologyConnectorUrl(this.connectorRow.dsId, url), name + "-connector.zip");
+        this.connectorVisible = false;
+      });
     }
   }
 };
@@ -126,6 +204,12 @@ export default {
     color: #909399;
     font-size: 13px;
     padding: 24px 0 8px;
+  }
+  .form-tip {
+    margin-top: 6px;
+    line-height: 1.4;
+    font-size: 12px;
+    color: #909399;
   }
 }
 </style>
