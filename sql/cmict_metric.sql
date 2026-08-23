@@ -845,7 +845,7 @@ CREATE TABLE `sys_menu` (
   `update_time` datetime DEFAULT NULL COMMENT '更新时间',
   `remark` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT '' COMMENT '备注',
   PRIMARY KEY (`menu_id`) USING BTREE
-) ENGINE=InnoDB AUTO_INCREMENT=2025 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='菜单权限表';
+) ENGINE=InnoDB AUTO_INCREMENT=2026 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='菜单权限表';
 
 -- ----------------------------
 -- Records of sys_menu
@@ -956,6 +956,7 @@ INSERT INTO `sys_menu` (`menu_id`, `menu_name`, `parent_id`, `order_num`, `path`
 INSERT INTO `sys_menu` (`menu_id`, `menu_name`, `parent_id`, `order_num`, `path`, `component`, `query`, `route_name`, `is_frame`, `is_cache`, `menu_type`, `visible`, `status`, `perms`, `icon`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`) VALUES (2022, '扫描数据源查询', 2021, 1, '', '', NULL, '', 1, 0, 'F', '0', '0', 'ontology:scan:query', '#', 'admin', '2026-08-12 15:34:51', '', NULL, NULL);
 INSERT INTO `sys_menu` (`menu_id`, `menu_name`, `parent_id`, `order_num`, `path`, `component`, `query`, `route_name`, `is_frame`, `is_cache`, `menu_type`, `visible`, `status`, `perms`, `icon`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`) VALUES (2023, '本体生成', 2020, 2, 'generate', 'ontologyBuilder/generate/index', NULL, '', 1, 0, 'C', '0', '0', 'ontology:generate:list', 'edit', 'admin', '2026-08-12 17:16:56', '', NULL, '对话式本体生成');
 INSERT INTO `sys_menu` (`menu_id`, `menu_name`, `parent_id`, `order_num`, `path`, `component`, `query`, `route_name`, `is_frame`, `is_cache`, `menu_type`, `visible`, `status`, `perms`, `icon`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`) VALUES (2024, '本体预览', 2020, 3, 'preview', 'ontologyBuilder/preview/index', NULL, '', 1, 0, 'C', '0', '0', 'ontology:preview:list', 'eye-open', 'admin', '2026-08-12 17:16:56', '', NULL, '本体拓扑预览');
+INSERT INTO `sys_menu` (`menu_id`, `menu_name`, `parent_id`, `order_num`, `path`, `component`, `query`, `route_name`, `is_frame`, `is_cache`, `menu_type`, `visible`, `status`, `perms`, `icon`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`) VALUES (2025, '本体应用', 2020, 4, 'apply', 'ontologyBuilder/apply/index', NULL, '', 1, 0, 'C', '0', '0', 'ontology:apply:list', 'guide', 'admin', '2026-08-23 14:20:00', '', NULL, '已发布本体列表，供其他 Agent 应用');
 COMMIT;
 
 -- ----------------------------
@@ -3632,6 +3633,8 @@ CREATE TABLE `t_ontology_macro` (
   `action_count` int DEFAULT '0' COMMENT '行动类数量',
   `domain_count` int DEFAULT '0' COMMENT '业务域数量',
   `remark` varchar(500) DEFAULT NULL,
+  `published` int DEFAULT '0' COMMENT '是否已发布：0未发布 1已发布',
+  `publish_time` datetime DEFAULT NULL COMMENT '发布时间',
   `create_time` datetime DEFAULT NULL,
   `update_time` datetime DEFAULT NULL,
   `deleted` int DEFAULT '0',

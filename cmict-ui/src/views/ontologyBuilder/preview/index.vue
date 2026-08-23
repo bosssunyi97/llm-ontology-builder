@@ -20,6 +20,23 @@
         />
       </el-select>
       <el-button size="small" icon="el-icon-refresh" :disabled="!dsId" @click="loadMacro">刷新</el-button>
+      <el-button
+        size="small"
+        class="btn-publish"
+        :disabled="!hasOntology || published"
+        :loading="publishing"
+        @click="handlePublish"
+      >发布</el-button>
+      <el-button
+        size="small"
+        type="danger"
+        :disabled="!hasOntology || !published"
+        :loading="unpublishing"
+        @click="handleUnpublish"
+      >取消发布</el-button>
+      <el-tag v-if="hasOntology" size="small" :type="published ? 'success' : 'info'" effect="plain">
+        {{ published ? "已发布" : "未发布" }}
+      </el-tag>
     </div>
 
     <!-- 空态 -->
@@ -103,7 +120,7 @@
 
 <script>
 import { dataSourceList } from "@/views/metricsplatform/indicator/api";
-import { getOntologyMacro } from "./api";
+import { getOntologyMacro, ontologyExists, publishOntology, unpublishOntology } from "./api";
 import { loadD3 } from "./loadD3";
 import ObjectStudio from "./ObjectStudio";
 
@@ -121,6 +138,9 @@ export default {
       dataSourceList: [],
       dsId: null,
       hasOntology: false,
+      published: false,
+      publishing: false,
+      unpublishing: false,
       macro: null,
 
       domainList: [],
@@ -235,6 +255,7 @@ export default {
     async loadMacro() {
       if (!this.dsId) {
         this.hasOntology = false;
+        this.published = false;
         this.macro = null;
         return;
       }
@@ -242,23 +263,74 @@ export default {
       this.selectedNode = null;
       this.studioVisible = false;
       try {
-        const res = await getOntologyMacro({ dsId: this.dsId });
+        const [res, existsRes] = await Promise.all([
+          getOntologyMacro({ dsId: this.dsId }),
+          ontologyExists({ dsId: this.dsId })
+        ]);
         if (res && res.code === 200 && res.data) {
           this.macro = res.data;
           this.hasOntology = true;
+          this.published = this.parsePublished(existsRes);
           this.buildIndex();
           this.$nextTick(() => this.renderGraph());
         } else {
           this.hasOntology = false;
+          this.published = false;
           this.macro = null;
         }
       } catch (e) {
         this.hasOntology = false;
+        this.published = false;
         this.macro = null;
         console.error(e);
       } finally {
         this.loading = false;
       }
+    },
+
+    parsePublished(res) {
+      if (!res || res.code !== 200 || !res.data) return false;
+      return Number(res.data.published) === 1;
+    },
+
+    handlePublish() {
+      if (!this.dsId || !this.hasOntology || this.published) return;
+      this.$confirm("发布后，该数据源本体将可供其他 Agent 应用。确认发布？", "发布本体", {
+        type: "warning"
+      }).then(async () => {
+        this.publishing = true;
+        try {
+          const res = await publishOntology({ dsId: this.dsId });
+          if (res && res.code === 200) {
+            this.published = true;
+            this.$message.success("发布成功");
+          }
+        } catch (e) {
+          this.$message.error("发布失败");
+        } finally {
+          this.publishing = false;
+        }
+      }).catch(() => {});
+    },
+
+    handleUnpublish() {
+      if (!this.dsId || !this.published) return;
+      this.$confirm("取消发布后，其他 Agent 将无法使用该本体。确认取消发布？", "取消发布", {
+        type: "warning"
+      }).then(async () => {
+        this.unpublishing = true;
+        try {
+          const res = await unpublishOntology({ dsId: this.dsId });
+          if (res && res.code === 200) {
+            this.published = false;
+            this.$message.success("已取消发布");
+          }
+        } catch (e) {
+          this.$message.error("取消发布失败");
+        } finally {
+          this.unpublishing = false;
+        }
+      }).catch(() => {});
     },
 
     buildIndex() {
@@ -624,6 +696,25 @@ export default {
 .toolbar-label {
   font-size: 13px;
   color: #606266;
+}
+
+.btn-publish {
+  background: #1d39c4;
+  border-color: #1d39c4;
+  color: #fff;
+  &:hover,
+  &:focus {
+    background: #10239e;
+    border-color: #10239e;
+    color: #fff;
+  }
+  &.is-disabled,
+  &.is-disabled:hover,
+  &.is-disabled:focus {
+    background: #a8b4e8;
+    border-color: #a8b4e8;
+    color: #fff;
+  }
 }
 
 .empty-state {

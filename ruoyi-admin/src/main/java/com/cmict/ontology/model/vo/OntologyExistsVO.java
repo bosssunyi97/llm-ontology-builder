@@ -19,6 +19,13 @@ public class OntologyExistsVO {
     @Schema(description = "本体名称")
     private String ontologyName;
 
+    @Schema(description = "是否已发布：0未发布 1已发布")
+    private Integer published;
+
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @Schema(description = "发布时间")
+    private Date publishTime;
+
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     @Schema(description = "更新时间")
     private Date updateTime;

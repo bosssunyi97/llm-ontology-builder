@@ -53,3 +53,29 @@ export function updateOntologyObject(data) {
     data
   });
 }
+
+/** 发布本体 */
+export function publishOntology(data) {
+  return request({
+    url: "/ontology/publish",
+    method: "post",
+    data
+  });
+}
+
+/** 取消发布本体 */
+export function unpublishOntology(data) {
+  return request({
+    url: "/ontology/unpublish",
+    method: "post",
+    data
+  });
+}
+
+/** 已发布本体列表 */
+export function listPublishedOntology() {
+  return request({
+    url: "/ontology/published",
+    method: "get"
+  });
+}

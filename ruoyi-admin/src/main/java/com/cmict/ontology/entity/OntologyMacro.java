@@ -36,6 +36,9 @@ public class OntologyMacro extends Model<OntologyMacro> {
         if (this.status == null) {
             this.status = "CONFIRMED";
         }
+        if (this.published == null) {
+            this.published = 0;
+        }
     }
 
     @Schema(description = "ID")
@@ -62,6 +65,12 @@ public class OntologyMacro extends Model<OntologyMacro> {
     private Integer domainCount;
     @Schema(description = "备注")
     private String remark;
+    @Schema(description = "是否已发布：0未发布 1已发布")
+    private Integer published;
+    @DateTimeFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
+    @JsonFormat(timezone = "GMT+8", pattern = DatePattern.NORM_DATETIME_PATTERN)
+    @Schema(description = "发布时间")
+    private Date publishTime;
     @DateTimeFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
     @JsonFormat(timezone = "GMT+8", pattern = DatePattern.NORM_DATETIME_PATTERN)
     private Date createTime;

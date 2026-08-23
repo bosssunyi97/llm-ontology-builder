@@ -1,5 +1,8 @@
 export {
   getOntologyMacro,
   getOntologyObject,
-  updateOntologyObject
+  updateOntologyObject,
+  ontologyExists,
+  publishOntology,
+  unpublishOntology
 } from "../api";

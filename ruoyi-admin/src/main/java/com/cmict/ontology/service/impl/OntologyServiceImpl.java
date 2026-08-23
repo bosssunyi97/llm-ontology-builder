@@ -4,6 +4,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cmict.dbapi.entity.DataSource;
 import com.cmict.dbapi.service.IDataSourceService;
 import com.cmict.frame.container.exception.ParamErrorException;
@@ -14,9 +16,11 @@ import com.cmict.ontology.mapper.OntologyMacroMapper;
 import com.cmict.ontology.mapper.OntologyObjectMapper;
 import com.cmict.ontology.model.dto.OntologyDeleteDTO;
 import com.cmict.ontology.model.dto.OntologyObjectUpdateDTO;
+import com.cmict.ontology.model.dto.OntologyPublishDTO;
 import com.cmict.ontology.model.vo.OntologyDetailVO;
 import com.cmict.ontology.model.vo.OntologyExistsVO;
 import com.cmict.ontology.model.vo.OntologyObjectVO;
+import com.cmict.ontology.model.vo.OntologyPublishedVO;
 import com.cmict.ontology.service.IOntologyChatTraceService;
 import com.cmict.ontology.service.IOntologyService;
 import com.cmict.ontology.util.JsonParseUtil;
@@ -25,9 +29,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -50,6 +59,8 @@ public class OntologyServiceImpl implements IOntologyService {
         vo.setExists(true);
         vo.setMacroId(macro.getId());
         vo.setOntologyName(macro.getOntologyName());
+        vo.setPublished(macro.getPublished() == null ? 0 : macro.getPublished());
+        vo.setPublishTime(macro.getPublishTime());
         vo.setUpdateTime(macro.getUpdateTime());
         return vo;
     }
@@ -64,6 +75,8 @@ public class OntologyServiceImpl implements IOntologyService {
         vo.setOntologyVersion(macro.getOntologyVersion());
         vo.setModelId(macro.getModelId());
         vo.setStatus(macro.getStatus());
+        vo.setPublished(macro.getPublished() == null ? 0 : macro.getPublished());
+        vo.setPublishTime(macro.getPublishTime());
         vo.setObjectCount(macro.getObjectCount());
         vo.setRelationCount(macro.getRelationCount());
         vo.setActionCount(macro.getActionCount());
@@ -206,6 +219,91 @@ public class OntologyServiceImpl implements IOntologyService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public boolean publish(OntologyPublishDTO dto) {
+        OntologyMacro macro = requireMacro(dto.getDsId());
+        Date now = new Date();
+        return macroMapper.update(null, new LambdaUpdateWrapper<OntologyMacro>()
+                .eq(OntologyMacro::getId, macro.getId())
+                .set(OntologyMacro::getPublished, 1)
+                .set(OntologyMacro::getPublishTime, now)
+                .set(OntologyMacro::getUpdateTime, now)
+                .set(OntologyMacro::getModifier, AuthInfoUtil.getNickName())) > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean unpublish(OntologyPublishDTO dto) {
+        OntologyMacro macro = requireMacro(dto.getDsId());
+        if (macro.getPublished() == null || macro.getPublished() == 0) {
+            return true;
+        }
+        Date now = new Date();
+        return macroMapper.update(null, new LambdaUpdateWrapper<OntologyMacro>()
+                .eq(OntologyMacro::getId, macro.getId())
+                .set(OntologyMacro::getPublished, 0)
+                .set(OntologyMacro::getPublishTime, null)
+                .set(OntologyMacro::getUpdateTime, now)
+                .set(OntologyMacro::getModifier, AuthInfoUtil.getNickName())) > 0;
+    }
+
+    @Override
+    public List<OntologyPublishedVO> listPublished() {
+        List<OntologyMacro> rows = macroMapper.selectList(new LambdaQueryWrapper<OntologyMacro>()
+                .eq(OntologyMacro::getPublished, 1)
+                .select(
+                        OntologyMacro::getId,
+                        OntologyMacro::getDsId,
+                        OntologyMacro::getOntologyName,
+                        OntologyMacro::getOntologyVersion,
+                        OntologyMacro::getObjectCount,
+                        OntologyMacro::getRelationCount,
+                        OntologyMacro::getActionCount,
+                        OntologyMacro::getDomainCount,
+                        OntologyMacro::getPublished,
+                        OntologyMacro::getPublishTime,
+                        OntologyMacro::getUpdateTime
+                )
+                .orderByDesc(OntologyMacro::getPublishTime)
+                .orderByDesc(OntologyMacro::getUpdateTime));
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> dsIds = rows.stream()
+                .map(OntologyMacro::getDsId)
+                .filter(StrUtil::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<String, DataSource> dsMap = dsIds.isEmpty()
+                ? Collections.emptyMap()
+                : dataSourceService.listByIds(dsIds).stream()
+                .collect(Collectors.toMap(DataSource::getId, Function.identity(), (a, b) -> a));
+
+        List<OntologyPublishedVO> result = new ArrayList<>(rows.size());
+        for (OntologyMacro row : rows) {
+            OntologyPublishedVO vo = new OntologyPublishedVO();
+            vo.setMacroId(row.getId());
+            vo.setDsId(row.getDsId());
+            vo.setOntologyName(row.getOntologyName());
+            vo.setOntologyVersion(row.getOntologyVersion());
+            vo.setObjectCount(row.getObjectCount());
+            vo.setRelationCount(row.getRelationCount());
+            vo.setActionCount(row.getActionCount());
+            vo.setDomainCount(row.getDomainCount());
+            vo.setPublished(row.getPublished());
+            vo.setPublishTime(row.getPublishTime());
+            vo.setUpdateTime(row.getUpdateTime());
+            DataSource ds = dsMap.get(row.getDsId());
+            if (ds != null) {
+                vo.setDsName(ds.getDsName());
+                vo.setDbType(ds.getDbType());
+            }
+            result.add(vo);
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public String persistGeneratedOntology(String dsId, Long modelId, String ontologyJson) {
         JSONObject root = JsonParseUtil.parseObject(ontologyJson);
         normalizeAndValidateMacro(root, dsId, modelId);
@@ -254,6 +352,8 @@ public class OntologyServiceImpl implements IOntologyService {
         macro.setOntologyJson(macroJson.toString());
         macro.setModelId(modelId);
         macro.setStatus("CONFIRMED");
+        macro.setPublished(0);
+        macro.setPublishTime(null);
         macro.setDomainCount(domains != null ? domains.size() : 0);
         macro.setObjectCount(objects != null ? objects.size() : 0);
         macro.setRelationCount(relations != null ? relations.size() : 0);

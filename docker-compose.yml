@@ -42,7 +42,7 @@ services:
       - ontology-net
 
   metric-server:
-    image: image.onecode.cmict.cloud/llm-ontology-builder/server:v1.0
+    image: image.onecode.cmict.cloud/llm-ontology-builder/server:v1.1
     container_name: ontology-backend
     restart: unless-stopped
     depends_on:
@@ -74,7 +74,7 @@ services:
       - ontology-net
 
   frontend:
-    image: image.onecode.cmict.cloud/llm-ontology-builder/web:v1.0
+    image: image.onecode.cmict.cloud/llm-ontology-builder/web:v1.1
     container_name: ontology-frontend
     restart: unless-stopped
     depends_on:

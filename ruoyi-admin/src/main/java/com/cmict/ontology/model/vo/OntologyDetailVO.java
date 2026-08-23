@@ -28,6 +28,13 @@ public class OntologyDetailVO {
     @Schema(description = "状态")
     private String status;
 
+    @Schema(description = "是否已发布：0未发布 1已发布")
+    private Integer published;
+
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @Schema(description = "发布时间")
+    private Date publishTime;
+
     @Schema(description = "对象类数量")
     private Integer objectCount;
 
