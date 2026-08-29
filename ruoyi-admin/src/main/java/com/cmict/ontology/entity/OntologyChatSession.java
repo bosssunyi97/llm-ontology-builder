@@ -37,6 +37,10 @@ public class OntologyChatSession extends Model<OntologyChatSession> {
     private String userNote;
     private String supplementBrief;
     private String materialDigest;
+    @Schema(description = "本次构建勾选的表 JSON")
+    private String selectedTablesJson;
+    @Schema(description = "目标宏观本体ID，预留多版本")
+    private String targetMacroId;
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;

@@ -23,6 +23,7 @@ import com.cmict.ontology.model.vo.OntologyObjectVO;
 import com.cmict.ontology.model.vo.OntologyPublishedVO;
 import com.cmict.ontology.service.IOntologyChatTraceService;
 import com.cmict.ontology.service.IOntologyService;
+import com.cmict.ontology.support.OntologyMacroResolver;
 import com.cmict.ontology.util.JsonParseUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,10 +48,11 @@ public class OntologyServiceImpl implements IOntologyService {
     private final OntologyObjectMapper objectMapper;
     private final IDataSourceService dataSourceService;
     private final IOntologyChatTraceService chatTraceService;
+    private final OntologyMacroResolver macroResolver;
 
     @Override
     public OntologyExistsVO exists(String dsId) {
-        OntologyMacro macro = macroMapper.selectByDsId(dsId);
+        OntologyMacro macro = macroResolver.findActive(dsId);
         OntologyExistsVO vo = new OntologyExistsVO();
         if (macro == null) {
             vo.setExists(false);
@@ -89,7 +91,7 @@ public class OntologyServiceImpl implements IOntologyService {
 
     @Override
     public Object getMacroJson(String dsId) {
-        OntologyMacro macro = macroMapper.selectByDsId(dsId);
+        OntologyMacro macro = macroResolver.findActive(dsId);
         if (macro == null || StrUtil.isBlank(macro.getOntologyJson())) {
             return null;
         }
@@ -551,7 +553,7 @@ public class OntologyServiceImpl implements IOntologyService {
     }
 
     private OntologyMacro requireMacro(String dsId) {
-        OntologyMacro macro = macroMapper.selectByDsId(dsId);
+        OntologyMacro macro = macroResolver.findActive(dsId);
         if (macro == null) {
             throw new ParamErrorException("该数据源尚未构建本体");
         }

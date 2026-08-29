@@ -84,7 +84,7 @@
             label="创建时间"
             show-overflow-tooltip
           />
-          <el-table-column fixed="right" label="操作" width="400">
+          <el-table-column fixed="right" label="操作" width="450">
             <template slot-scope="scope">
               <el-button
                 type="text"
@@ -99,6 +99,13 @@
                 @click.prevent="edit(scope.row)"
               >
                 编辑
+              </el-button>
+              <el-button
+                type="text"
+                size="mini"
+                @click.prevent="copy(scope.row)"
+              >
+                复制
               </el-button>
               <el-button
                 type="text"
@@ -154,6 +161,7 @@
 
 <script>
 import AddEdit from "./components/AddEdit.vue";
+import { goScanPage } from "@/utils/dsRouteContext";
 import {
   getDataSourceApi,
   dictDataList,
@@ -307,6 +315,23 @@ export default {
       }
     },
 
+    async copy(row) {
+      this.isEdit = false;
+      this.isDetail = false;
+      const res = await getDataSourceDetailApi({ id: String(row.id) });
+      if (res && res.code === 200 && res.data) {
+        const data = { ...res.data };
+        delete data.id;
+        delete data.createTime;
+        delete data.updateTime;
+        delete data.creator;
+        delete data.modifier;
+        data.dsName = "";
+        this.editData = data;
+        this.dialogVisible = true;
+      }
+    },
+
     async detail(row) {
       this.isEdit = false;
       this.isDetail = true;
@@ -351,10 +376,7 @@ export default {
     },
 
     handleScan(row) {
-      this.$router.push({
-        path: "/dataSource/scan",
-        query: { dsId: row.id, dsName: row.dsName }
-      });
+      goScanPage(this.$router, { dsId: row.id, dsName: row.dsName });
     },
 
     // 连通测试（按数据源 id）

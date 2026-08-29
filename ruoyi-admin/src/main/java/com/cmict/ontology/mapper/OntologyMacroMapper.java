@@ -13,6 +13,11 @@ public interface OntologyMacroMapper extends BaseMapper<OntologyMacro> {
     @Select("SELECT * FROM t_ontology_macro WHERE ds_id = #{dsId} AND deleted = 0 LIMIT 1")
     OntologyMacro selectByDsId(@Param("dsId") String dsId);
 
+    /** 版本预留：默认优先，否则按更新时间 / version_seq 取最新 */
+    @Select("SELECT * FROM t_ontology_macro WHERE ds_id = #{dsId} AND deleted = 0 "
+            + "ORDER BY is_default DESC, update_time DESC, version_seq DESC LIMIT 1")
+    OntologyMacro selectActiveByDsId(@Param("dsId") String dsId);
+
     @Delete("DELETE FROM t_ontology_macro WHERE ds_id = #{dsId}")
     int physicalDeleteByDsId(@Param("dsId") String dsId);
 }

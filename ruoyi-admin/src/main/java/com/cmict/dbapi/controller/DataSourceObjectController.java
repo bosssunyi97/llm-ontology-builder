@@ -10,6 +10,7 @@ import com.cmict.dbapi.model.vo.AsyncTaskStartVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectDetailVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectPageVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectScanResultVO;
+import com.cmict.dbapi.model.vo.DataSourcePreviewVO;
 import com.cmict.dbapi.model.vo.TaskProgressVO;
 import com.cmict.dbapi.service.IDataSourceObjectService;
 import com.cmict.frame.container.annotation.permission.Logic;
@@ -52,6 +53,29 @@ public class DataSourceObjectController extends BaseController {
     @NeedPermissions(value = {DbApiPermissionCode.DbApi.DBAPI_DATASOURCE_EDIT}, logic = Logic.ANY)
     public HttpResult<AsyncTaskStartVO> scanAsync(@Valid @RequestBody DataSourceObjectScanDTO dto) {
         return HttpResult.success(dataSourceObjectService.startScanAsync(dto));
+    }
+
+    @Operation(summary = "预览连接上的库/模式与表（不落库）")
+    @GetMapping("/preview")
+    @NeedPermissions(value = {DbApiPermissionCode.DbApi.DBAPI_DATASOURCE}, logic = Logic.ANY)
+    public HttpResult<DataSourcePreviewVO> preview(@RequestParam("dsId") String dsId,
+                                                   @RequestParam(value = "schemas", required = false) String schemas) {
+        java.util.List<String> list = new java.util.ArrayList<>();
+        if (schemas != null && !schemas.isBlank()) {
+            for (String item : schemas.split(",")) {
+                if (item != null && !item.isBlank()) {
+                    list.add(item.trim());
+                }
+            }
+        }
+        return HttpResult.success(dataSourceObjectService.previewLive(dsId, list));
+    }
+
+    @Operation(summary = "已扫描对象清单（按库/模式分组用）")
+    @GetMapping("/inventory")
+    @NeedPermissions(value = {DbApiPermissionCode.DbApi.DBAPI_DATASOURCE}, logic = Logic.ANY)
+    public HttpResult<DataSourcePreviewVO> inventory(@RequestParam("dsId") String dsId) {
+        return HttpResult.success(dataSourceObjectService.inventoryScanned(dsId));
     }
 
     @Operation(summary = "查询扫描任务进度")

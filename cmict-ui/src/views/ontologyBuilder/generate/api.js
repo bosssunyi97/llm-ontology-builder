@@ -15,6 +15,14 @@ export function getBuildSession(params) {
   });
 }
 
+export function getBuildInventory(params) {
+  return request({
+    url: "/ontology/build/inventory",
+    method: "get",
+    params
+  });
+}
+
 const BASE = process.env.VUE_APP_BASE_API;
 const SSE_TIMEOUT_MS = 30 * 60 * 1000;
 

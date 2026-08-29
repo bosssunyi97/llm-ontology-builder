@@ -119,6 +119,23 @@ export function clearDataSourceObjectApi(data) {
   });
 }
 
+export function previewDataSourceObjectApi(params) {
+  return request({
+    url: "/datasource/object/preview",
+    method: "get",
+    timeout: 60000,
+    params
+  });
+}
+
+export function inventoryDataSourceObjectApi(params) {
+  return request({
+    url: "/datasource/object/inventory",
+    method: "get",
+    params
+  });
+}
+
 // 分页查询数据源对象
 export function pageDataSourceObjectApi(params) {
   return request({

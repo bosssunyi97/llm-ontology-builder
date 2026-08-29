@@ -19,4 +19,7 @@ public class OntologyGenerateDTO {
 
     @Schema(description = "用户补充说明")
     private String userNote;
+
+    @Schema(description = "参与生成的表，空则沿用分析时的选择")
+    private java.util.List<com.cmict.dbapi.model.dto.DataSourceTableRefDTO> tables;
 }

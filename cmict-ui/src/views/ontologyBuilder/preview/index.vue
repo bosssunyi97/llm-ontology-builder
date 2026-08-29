@@ -120,6 +120,7 @@
 
 <script>
 import { dataSourceList } from "@/views/metricsplatform/indicator/api";
+import { resolveDsRouteContext, saveDsRouteContext, goOntologyPage } from "@/utils/dsRouteContext";
 import { getOntologyMacro, ontologyExists, publishOntology, unpublishOntology } from "./api";
 import { loadD3 } from "./loadD3";
 import ObjectStudio from "./ObjectStudio";
@@ -212,10 +213,10 @@ export default {
   },
   created() {
     this.loadDataSources();
-    const qDsId = this.$route.query.dsId;
-    if (qDsId) {
-      this.dsId = Number(qDsId) || qDsId;
-    }
+    this.applyRouteDs();
+  },
+  activated() {
+    this.applyRouteDs();
   },
   mounted() {
     this.initD3();
@@ -227,6 +228,16 @@ export default {
     if (this.sim) this.sim.stop();
   },
   methods: {
+    applyRouteDs() {
+      const ctx = resolveDsRouteContext(this);
+      if (!ctx.dsId) return;
+      const nextId = Number(ctx.dsId) || ctx.dsId;
+      const changed = String(nextId) !== String(this.dsId);
+      this.dsId = nextId;
+      if (changed && this.d3) {
+        this.loadMacro();
+      }
+    },
     async initD3() {
       try {
         this.d3 = await loadD3();
@@ -259,6 +270,8 @@ export default {
         this.macro = null;
         return;
       }
+      const ds = (this.dataSourceList || []).find((item) => String(item.id) === String(this.dsId));
+      saveDsRouteContext({ dsId: this.dsId, dsName: ds ? ds.dsName : "" });
       this.loading = true;
       this.selectedNode = null;
       this.studioVisible = false;
@@ -669,7 +682,7 @@ export default {
     },
 
     goGenerate() {
-      this.$router.push({ path: "/ontologyBuilder/generate", query: { dsId: this.dsId } });
+      goOntologyPage(this.$router, "/ontologyBuilder/generate", { dsId: this.dsId });
     }
   }
 };

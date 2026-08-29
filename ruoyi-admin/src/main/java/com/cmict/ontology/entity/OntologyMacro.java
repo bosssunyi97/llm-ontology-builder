@@ -39,6 +39,12 @@ public class OntologyMacro extends Model<OntologyMacro> {
         if (this.published == null) {
             this.published = 0;
         }
+        if (this.versionSeq == null) {
+            this.versionSeq = 1;
+        }
+        if (this.isDefault == null) {
+            this.isDefault = 1;
+        }
     }
 
     @Schema(description = "ID")
@@ -49,6 +55,10 @@ public class OntologyMacro extends Model<OntologyMacro> {
     private String ontologyName;
     @Schema(description = "本体版本")
     private String ontologyVersion;
+    @Schema(description = "版本序号，预留多版本")
+    private Integer versionSeq;
+    @Schema(description = "是否默认版本：1是 0否，预留多版本")
+    private Integer isDefault;
     @Schema(description = "宏观本体JSON")
     private String ontologyJson;
     @Schema(description = "生成所用模型ID")

@@ -51,6 +51,12 @@ public class OntologyBuildController extends BaseController {
         return HttpResult.success(ontologyBuildService.getSession(dsId));
     }
 
+    @Operation(summary = "已扫描表清单，供分析勾选")
+    @GetMapping("/inventory")
+    public HttpResult<com.cmict.dbapi.model.vo.DataSourcePreviewVO> inventory(@RequestParam String dsId) {
+        return HttpResult.success(ontologyBuildService.scannedInventory(dsId));
+    }
+
     @Operation(summary = "Schema 分析（SSE 流式）")
     @PostMapping(value = "/analyze/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter analyzeStream(@Valid @RequestBody OntologyAnalyzeDTO dto) {

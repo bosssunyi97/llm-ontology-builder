@@ -294,11 +294,31 @@
         </el-tooltip>
       </div>
     </div>
+
+    <ScopePickerDialog
+      :visible.sync="pickerVisible"
+      title="选择要分析的表"
+      confirm-text="开始分析"
+      :namespace-label="namespaceLabel"
+      :namespaces="inventoryNamespaces"
+      :tables="inventoryTables"
+      :loading="inventoryLoading"
+      :default-select-all="true"
+      :default-check-all-namespaces="true"
+      :enable-materials="true"
+      :materials="materials"
+      :materials-busy="materialBusy"
+      @upload-material="uploadMaterial"
+      @remove-material="removeMaterial"
+      @confirm="onAnalyzeScopeConfirm"
+    />
   </div>
 </template>
 
 <script>
 import MarkdownRenderer from "@/components/MarkdownRenderer";
+import ScopePickerDialog from "@/components/ScopePickerDialog/index.vue";
+import { resolveDsRouteContext, saveDsRouteContext, goOntologyPage } from "@/utils/dsRouteContext";
 import { dataSourceList } from "@/views/metricsplatform/indicator/api";
 import { modelConfigList } from "@/views/model/config/api";
 import {
@@ -308,13 +328,14 @@ import {
   analyzeStream,
   generateStream,
   getBuildSession,
+  getBuildInventory,
   uploadBuildMaterial,
   deleteBuildMaterial
 } from "./api";
 
 export default {
   name: "OntologyGenerate",
-  components: { MarkdownRenderer },
+  components: { MarkdownRenderer, ScopePickerDialog },
   data() {
     return {
       dataSourceList: [],
@@ -338,9 +359,16 @@ export default {
 
       supplement: "",
       materials: [],
+      materialBusy: false,
       generating: false,
       generateSuccess: false,
-      deleting: false
+      deleting: false,
+      pickerVisible: false,
+      inventoryLoading: false,
+      inventoryNamespaces: [],
+      inventoryTables: [],
+      namespaceLabel: "数据库",
+      selectedTables: []
     };
   },
   computed: {
@@ -376,11 +404,10 @@ export default {
   created() {
     this.loadDataSources();
     this.loadModels();
-    const qDsId = this.$route.query.dsId;
-    if (qDsId) {
-      this.dsId = Number(qDsId) || qDsId;
-      this.$nextTick(() => this.handleDsChange());
-    }
+    this.applyRouteDs(true);
+  },
+  activated() {
+    this.applyRouteDs(false);
   },
   methods: {
     async loadDataSources() {
@@ -407,9 +434,19 @@ export default {
       }
     },
 
+    applyRouteDs(force) {
+      const ctx = resolveDsRouteContext(this);
+      if (!ctx.dsId) return;
+      const nextId = Number(ctx.dsId) || ctx.dsId;
+      if (!force && String(nextId) === String(this.dsId)) return;
+      this.dsId = nextId;
+      this.$nextTick(() => this.handleDsChange());
+    },
     handleDsChange() {
       this.resetWorkflow();
       if (this.dsId) {
+        const ds = (this.dataSourceList || []).find((item) => String(item.id) === String(this.dsId));
+        saveDsRouteContext({ dsId: this.dsId, dsName: ds ? ds.dsName : "" });
         this.refreshDsStatus();
         this.loadBuildSession();
       }
@@ -425,6 +462,7 @@ export default {
       this.stepMap = {};
       this.supplement = "";
       this.materials = [];
+      this.selectedTables = [];
       this.generateSuccess = false;
     },
 
@@ -465,6 +503,7 @@ export default {
         if (session.modelId) this.modelId = session.modelId;
         if (session.userNote) this.supplement = session.userNote;
         this.materials = session.materials || [];
+        this.selectedTables = this.parseSelectedTables(session.selectedTablesJson);
 
         if (session.analyzeContent) {
           this.analyzeDone = true;
@@ -545,6 +584,20 @@ export default {
       step.thinkingCollapsed = !step.thinkingCollapsed;
     },
 
+    parseSelectedTables(raw) {
+      if (!raw) return [];
+      try {
+        const arr = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!Array.isArray(arr)) return [];
+        return arr.map(t => ({
+          tableSchema: t.tableSchema || t.schema || "",
+          tableName: t.tableName || t.table || ""
+        })).filter(t => t.tableName);
+      } catch (e) {
+        return [];
+      }
+    },
+
     async handleAnalyze() {
       if (!this.canAnalyze) {
         if (!this.schemaReady) this.$message.warning("请先完成数据源 Schema 抽取");
@@ -554,7 +607,36 @@ export default {
         this.$message.warning("请先在「模型配置」中添加 LLM 模型");
         return;
       }
+      this.pickerVisible = true;
+      this.inventoryLoading = true;
+      try {
+        const res = await getBuildInventory({ dsId: this.dsId });
+        if (res && res.code === 200 && res.data) {
+          this.namespaceLabel = res.data.namespaceLabel || "数据库";
+          this.inventoryNamespaces = res.data.namespaces || [];
+          this.inventoryTables = res.data.tables || [];
+        } else {
+          this.$message.error((res && (res.msg || res.message)) || "加载已扫描表失败");
+          this.pickerVisible = false;
+        }
+      } catch (e) {
+        this.$message.error("加载已扫描表失败");
+        this.pickerVisible = false;
+      } finally {
+        this.inventoryLoading = false;
+      }
+    },
 
+    onAnalyzeScopeConfirm(payload) {
+      this.selectedTables = (payload && payload.tables) || [];
+      this.startAnalyze();
+    },
+
+    async startAnalyze() {
+      if (!this.selectedTables.length) {
+        this.$message.warning("请至少选择一张表");
+        return;
+      }
       this.analyzing = true;
       this.analyzeThinking = "";
       this.analyzeContent = "";
@@ -568,7 +650,12 @@ export default {
 
       try {
         await analyzeStream(
-          { dsId: this.dsId, modelId: this.modelId, userNote: this.supplement.trim() || undefined },
+          {
+            dsId: this.dsId,
+            modelId: this.modelId,
+            userNote: this.supplement.trim() || undefined,
+            tables: this.selectedTables
+          },
           (event, payload) => this.handleAnalyzeEvent(event, payload),
           (err) => { throw err; }
         );
@@ -664,6 +751,7 @@ export default {
         this.$message.warning("最多上传 5 个文件");
         return;
       }
+      this.materialBusy = true;
       try {
         const res = await uploadBuildMaterial(this.dsId, file);
         if (res && res.code === 200 && res.data) {
@@ -672,16 +760,21 @@ export default {
         }
       } catch (e) {
         this.$message.error((e && e.message) || "上传失败");
+      } finally {
+        this.materialBusy = false;
       }
     },
 
     async removeMaterial(file) {
-      if (!file || !file.id) return;
+      if (!file || !file.id || this.materialBusy) return;
+      this.materialBusy = true;
       try {
         await deleteBuildMaterial(this.dsId, file.id);
         this.materials = this.materials.filter(m => m.id !== file.id);
       } catch (e) {
         this.$message.error("删除文件失败");
+      } finally {
+        this.materialBusy = false;
       }
     },
 
@@ -704,7 +797,8 @@ export default {
           {
             dsId: this.dsId,
             modelId: this.modelId,
-            userNote: this.supplement.trim() || undefined
+            userNote: this.supplement.trim() || undefined,
+            tables: this.selectedTables.length ? this.selectedTables : undefined
           },
           (event, payload) => this.handleGenerateEvent(event, payload),
           (err) => { throw err; }
@@ -890,7 +984,7 @@ export default {
     },
 
     goPreview() {
-      this.$router.push({ path: "/ontologyBuilder/preview", query: { dsId: this.dsId } });
+      goOntologyPage(this.$router, "/ontologyBuilder/preview", { dsId: this.dsId });
     },
 
     scrollBottom() {

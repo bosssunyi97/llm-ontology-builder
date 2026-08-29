@@ -7,10 +7,12 @@ import com.cmict.agent.service.ISysPromptService;
 import com.cmict.ontology.model.OntologyTask;
 import com.cmict.ontology.service.IOntologyService;
 import com.cmict.ontology.service.OntologySupplementBriefService;
+import com.cmict.ontology.service.OntologyTableProfileService;
 import com.cmict.ontology.service.SchemaContextService;
 import com.cmict.ontology.service.impl.OntologyChatClientFactory;
 import com.cmict.ontology.util.JsonParseUtil;
 import com.cmict.ontology.util.OntologyFragmentAssembler;
+import com.cmict.ontology.support.OntologyTableRefs;
 import com.cmict.ontology.util.OntologyLlmStreamUtil;
 import com.cmict.ontology.util.OntologySchemaContract;
 import jakarta.annotation.PostConstruct;
@@ -53,6 +55,7 @@ public class OntologyGraphFactory {
     private final ISysPromptService sysPromptService;
     private final IOntologyService ontologyService;
     private final OntologySupplementBriefService supplementBriefService;
+    private final OntologyTableProfileService tableProfileService;
 
     @Autowired
     @Qualifier("agentAsyncExecutor")
@@ -90,14 +93,15 @@ public class OntologyGraphFactory {
             StepEmitter emitter = state.stepEmitter();
             emitter.stepStart("schema_loader", "加载 Schema");
             try {
+                var scope = OntologyTableRefs.fromJson(state.selectedTablesJson());
                 String schemaText = state.schemaText();
                 if (StrUtil.isBlank(schemaText)) {
-                    schemaText = schemaContextService.buildSchemaText(state.dsId());
+                    schemaText = schemaContextService.buildSchemaText(state.dsId(), scope);
                 }
                 if (StrUtil.isBlank(schemaText)) {
                     throw new IllegalStateException("Schema 为空，请先完成数据源扫描");
                 }
-                int tableCount = schemaContextService.countTables(state.dsId());
+                int tableCount = schemaContextService.countTables(state.dsId(), scope);
                 emitter.stepEnd("schema_loader", "加载 Schema", "success",
                         "已加载 " + tableCount + " 张表");
                 return OntologyState.patch(OntologyState.SCHEMA_TEXT, schemaText);
@@ -302,6 +306,7 @@ public class OntologyGraphFactory {
             sb.append("用户补充说明：\n").append(state.userNote()).append("\n\n");
         }
         appendBrief(sb, "【补充简报（规划用）】", supplementBriefService.compactForPlanner(state.supplementBrief()));
+        appendBrief(sb, "【分析阶段上传的文件】", supplementBriefService.formatFilesForPrompt(state.dsId(), 6_000));
         sb.append(state.schemaText());
         sb.append("\n\n重要：最终只输出一个 JSON 对象（不要 Markdown）。");
         sb.append("格式示例：{\"tasks\":[{\"taskId\":\"t1\",\"title\":\"中文标题\",\"domainHint\":\"域\",\"tableNames\":[\"a\"],\"goal\":\"目标\"}]}");
@@ -319,10 +324,18 @@ public class OntologyGraphFactory {
         }
         sb.append("\n请严格按「Worker 片段 JSON」契约，为下列表生成 objectDocs（对象级完整本体）及本任务 domains/macroRelations/macroActions。\n");
         sb.append("禁止自行省略 Schema 中已给出的任何列：主键、外键、业务键、状态、时间、删除标记及全部业务字段都必须写入 properties。\n");
+        sb.append("样例与 inferredEnum/enum 中的码值必须写入对应属性的 valueMapping。\n");
         appendBrief(sb, "【与本任务表相关的补充简报】",
                 supplementBriefService.sliceForTables(state.supplementBrief(), task.getTables()));
+        appendBrief(sb, "【分析阶段上传的文件】",
+                supplementBriefService.formatFilesForPrompt(state.dsId(), 8_000));
+        String profile = tableProfileService.profileForTables(state.dsId(), task.getTables());
         sb.append("相关 Schema：\n");
-        sb.append(schemaContextService.buildSchemaTextForTables(state.dsId(), task.getTables()));
+        sb.append(schemaContextService.buildSchemaTextForTables(
+                state.dsId(), task.getTables(), OntologyTableRefs.fromJson(state.selectedTablesJson())));
+        if (StrUtil.isNotBlank(profile)) {
+            sb.append("\n").append(profile);
+        }
         return sb.toString();
     }
 

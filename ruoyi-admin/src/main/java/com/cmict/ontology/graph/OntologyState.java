@@ -22,6 +22,7 @@ public class OntologyState extends AgentState {
     public static final String USER_NOTE = "userNote";
     public static final String SUPPLEMENT_BRIEF = "supplementBrief";
     public static final String SCHEMA_TEXT = "schemaText";
+    public static final String SELECTED_TABLES_JSON = "selectedTablesJson";
     public static final String TASKS_JSON = "tasksJson";
     public static final String PARTIAL_ONTOLOGIES = "partialOntologies";
     public static final String FINAL_ONTOLOGY_JSON = "finalOntologyJson";
@@ -53,6 +54,10 @@ public class OntologyState extends AgentState {
 
     public String schemaText() {
         return value(SCHEMA_TEXT).map(Object::toString).orElse(null);
+    }
+
+    public String selectedTablesJson() {
+        return value(SELECTED_TABLES_JSON).map(Object::toString).orElse(null);
     }
 
     public List<OntologyTask> tasks() {

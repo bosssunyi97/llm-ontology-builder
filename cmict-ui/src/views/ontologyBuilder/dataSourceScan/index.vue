@@ -121,6 +121,7 @@
 
 <script>
 import AddEdit from "@/views/metricsplatform/dataSource/components/AddEdit.vue";
+import { goScanPage } from "@/utils/dsRouteContext";
 import {
   getDataSourceApi,
   dictDataList,
@@ -208,10 +209,7 @@ export default {
       this.handleSearch();
     },
     handleScan(row) {
-      this.$router.push({
-        path: "/dataSource/scan",
-        query: { dsId: row.id, dsName: row.dsName }
-      });
+      goScanPage(this.$router, { dsId: row.id, dsName: row.dsName });
     },
     async handleTest(row) {
       try {

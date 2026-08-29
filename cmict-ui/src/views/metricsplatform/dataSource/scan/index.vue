@@ -37,7 +37,24 @@
     </el-card>
 
     <el-card class="box-card" style="margin-top: 15px">
+      <div class="result-toolbar">
+        <el-select
+          v-model="schemaFilter"
+          size="small"
+          clearable
+          placeholder="全部库 / 模式"
+          style="width: 200px"
+          @change="handleSchemaFilter"
+        >
+          <el-option v-for="s in schemaOptions" :key="s" :label="s" :value="s" />
+        </el-select>
+      </div>
       <el-table v-loading="loading" :data="tableData" style="width: 100%" height="500">
+        <el-table-column prop="tableSchema" label="库 / 模式" min-width="120" show-overflow-tooltip>
+          <template slot-scope="scope">
+            {{ scope.row.tableSchema || "-" }}
+          </template>
+        </el-table-column>
         <el-table-column prop="resourceName" label="资源名称" min-width="120" show-overflow-tooltip>
           <template slot-scope="scope">
             {{ scope.row.resourceName || scope.row.tableName || "-" }}
@@ -77,6 +94,21 @@
       @updated="handleDetailUpdated"
     />
 
+    <ScopePickerDialog
+      :visible.sync="pickerVisible"
+      title="选择要扫描的范围"
+      confirm-text="开始抽取"
+      :namespace-label="namespaceLabel"
+      :namespaces="previewNamespaces"
+      :tables="previewTables"
+      :loading="previewLoading"
+      :tables-loading="previewTablesLoading"
+      :default-select-all="true"
+      :default-check-all-namespaces="false"
+      @namespaces-change="onPreviewNamespacesChange"
+      @confirm="onPickerConfirm"
+    />
+
     <TaskProgress
       :visible.sync="progressVisible"
       title="扫描进度"
@@ -93,16 +125,20 @@
 <script>
 import DetailDialog from "./DetailDialog.vue";
 import TaskProgress from "@/components/TaskProgress/index.vue";
+import ScopePickerDialog from "@/components/ScopePickerDialog/index.vue";
+import { resolveDsRouteContext } from "@/utils/dsRouteContext";
 import {
   scanDataSourceObjectAsyncApi,
   getDataSourceObjectScanProgressApi,
   pageDataSourceObjectApi,
-  clearDataSourceObjectApi
+  clearDataSourceObjectApi,
+  previewDataSourceObjectApi,
+  inventoryDataSourceObjectApi
 } from "../api";
 
 export default {
   name: "DataSourceScan",
-  components: { DetailDialog, TaskProgress },
+  components: { DetailDialog, TaskProgress, ScopePickerDialog },
   data() {
     return {
       dsId: "",
@@ -125,20 +161,39 @@ export default {
         status: "RUNNING"
       },
       pollTimer: null,
-      currentTaskId: null
+      currentTaskId: null,
+      schemaFilter: "",
+      schemaOptions: [],
+      pickerVisible: false,
+      previewLoading: false,
+      previewTablesLoading: false,
+      previewNamespaces: [],
+      previewTables: [],
+      namespaceLabel: "数据库",
+      pendingSchemas: []
     };
   },
   beforeDestroy() {
     this.stopPoll();
   },
   created() {
-    this.dsId = (this.$route.query && this.$route.query.dsId) || "";
-    this.dsName = (this.$route.query && this.$route.query.dsName) || "";
-    if (this.dsId) {
-      this.loadPage();
-    }
+    this.applyScanContext(true);
+  },
+  activated() {
+    this.applyScanContext(false);
   },
   methods: {
+    applyScanContext(forceLoad) {
+      const ctx = resolveDsRouteContext(this);
+      const nextId = ctx.dsId || "";
+      const nextName = ctx.dsName || "";
+      const changed = nextId !== this.dsId || nextName !== this.dsName;
+      this.dsId = nextId;
+      this.dsName = nextName;
+      if (this.dsId && (forceLoad || changed)) {
+        this.loadPage();
+      }
+    },
     async loadPage() {
       if (!this.dsId) {
         this.$message.warning("缺少数据源ID");
@@ -149,11 +204,13 @@ export default {
         const res = await pageDataSourceObjectApi({
           dsId: this.dsId,
           currentPage: this.currentPage,
-          pageSize: this.pageSize
+          pageSize: this.pageSize,
+          tableSchema: this.schemaFilter || undefined
         });
         if (res && res.code === 200) {
           this.tableData = (res.data && res.data.records) || [];
           this.total = Number((res.data && (res.data.total || res.data.totalCount)) || 0);
+          this.refreshSchemaOptions();
         }
       } catch (e) {
         console.error("查询扫描结果失败", e);
@@ -198,12 +255,16 @@ export default {
         status: data.status || "RUNNING"
       };
     },
-    async startAsyncScan() {
+    async startAsyncScan(scope) {
       this.scanning = true;
       this.resetProgress();
       this.progressVisible = true;
       try {
-        const res = await scanDataSourceObjectAsyncApi({ dsId: this.dsId });
+        const res = await scanDataSourceObjectAsyncApi({
+          dsId: this.dsId,
+          schemas: (scope && scope.schemas) || undefined,
+          tables: (scope && scope.tables) || undefined
+        });
         if (!(res && res.code === 200 && res.data && res.data.taskId)) {
           this.progress.status = "FAILED";
           this.progress.message = (res && (res.msg || res.message)) || "启动扫描失败";
@@ -280,38 +341,77 @@ export default {
         .catch(() => {});
     },
     handleRescan() {
-      if (!this.dsId) {
-        this.$message.warning("缺少数据源ID");
-        return;
-      }
-      this.$confirm(
-        "将先清空现有结果，再重新扫描（人工补充内容也会丢失），是否继续？",
-        "重新开始扫描",
-        { confirmButtonText: "确定", cancelButtonText: "取消", type: "warning" }
-      )
-        .then(async () => {
-          try {
-            this.clearing = true;
-            const cleared = await this.doClear();
-            this.clearing = false;
-            if (!cleared) {
-              return;
-            }
-            await this.startAsyncScan();
-          } catch (e) {
-            console.error("重新扫描失败", e);
-            this.clearing = false;
-            this.scanning = false;
-          }
-        })
-        .catch(() => {});
+      this.openPicker();
     },
     async handleScan() {
+      this.openPicker();
+    },
+    handleSchemaFilter() {
+      this.currentPage = 1;
+      this.loadPage();
+    },
+    async refreshSchemaOptions() {
+      try {
+        const res = await inventoryDataSourceObjectApi({ dsId: this.dsId });
+        if (res && res.code === 200 && res.data) {
+          this.schemaOptions = (res.data.namespaces || []).map(n => n.name).filter(Boolean);
+          if (res.data.namespaceLabel) this.namespaceLabel = res.data.namespaceLabel;
+        }
+      } catch (e) {
+        /* ignore */
+      }
+    },
+    async openPicker() {
       if (!this.dsId) {
         this.$message.warning("缺少数据源ID");
         return;
       }
-      await this.startAsyncScan();
+      this.pickerVisible = true;
+      this.previewLoading = true;
+      this.previewNamespaces = [];
+      this.previewTables = [];
+      try {
+        const res = await previewDataSourceObjectApi({ dsId: this.dsId });
+        if (res && res.code === 200 && res.data) {
+          this.applyPreview(res.data);
+        } else {
+          this.$message.error((res && (res.msg || res.message)) || "预览失败");
+        }
+      } catch (e) {
+        this.$message.error("预览数据源失败");
+      } finally {
+        this.previewLoading = false;
+      }
+    },
+    applyPreview(data) {
+      this.namespaceLabel = data.namespaceLabel || this.namespaceLabel;
+      this.previewNamespaces = data.namespaces || [];
+      const incoming = data.tables || [];
+      const map = {};
+      this.previewTables.forEach(t => { map[(t.tableSchema || "") + "|" + t.tableName] = t; });
+      incoming.forEach(t => { map[(t.tableSchema || "") + "|" + t.tableName] = t; });
+      this.previewTables = Object.values(map);
+    },
+    async onPreviewNamespacesChange(schemas) {
+      this.pendingSchemas = schemas || [];
+      if (!schemas || !schemas.length) return;
+      this.previewTablesLoading = true;
+      try {
+        const res = await previewDataSourceObjectApi({
+          dsId: this.dsId,
+          schemas: schemas.join(",")
+        });
+        if (res && res.code === 200 && res.data) {
+          this.applyPreview(res.data);
+        }
+      } catch (e) {
+        console.error("加载表清单失败", e);
+      } finally {
+        this.previewTablesLoading = false;
+      }
+    },
+    async onPickerConfirm(payload) {
+      await this.startAsyncScan(payload);
     },
     handleCurrentChange(val) {
       this.currentPage = val;
@@ -357,5 +457,8 @@ export default {
 .flex-row-reverse {
   display: flex;
   justify-content: flex-end;
+}
+.result-toolbar {
+  margin-bottom: 12px;
 }
 </style>

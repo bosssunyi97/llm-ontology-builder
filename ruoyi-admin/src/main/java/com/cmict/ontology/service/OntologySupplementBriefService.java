@@ -8,6 +8,7 @@ import cn.hutool.json.JSONUtil;
 import com.cmict.ontology.entity.OntologyBuildMaterial;
 import com.cmict.ontology.entity.OntologyChatSession;
 import com.cmict.ontology.mapper.OntologyChatSessionMapper;
+import com.cmict.ontology.model.OntologyTableRef;
 import com.cmict.ontology.service.impl.OntologyChatClientFactory;
 import com.cmict.ontology.util.JsonParseUtil;
 import com.cmict.ontology.util.OntologyLlmStreamUtil;
@@ -60,9 +61,14 @@ public class OntologySupplementBriefService {
     private final OntologyChatClientFactory chatClientFactory;
 
     public String ensureBrief(String dsId, Long modelId, String userNote) {
+        return ensureBrief(dsId, modelId, userNote, null);
+    }
+
+    public String ensureBrief(String dsId, Long modelId, String userNote, List<OntologyTableRef> scope) {
         chatTraceService.ensureSession(dsId, modelId);
         List<OntologyBuildMaterial> materials = materialService.listEntities(dsId);
-        String digest = digestOf(userNote, materials);
+        List<String> tableNames = resolveTableNames(dsId, scope);
+        String digest = digestOf(userNote, materials, tableNames);
         OntologyChatSession session = sessionMapper.selectByDsId(dsId);
         if (session != null
                 && digest.equals(session.getMaterialDigest())
@@ -74,7 +80,7 @@ public class OntologySupplementBriefService {
         if (StrUtil.isBlank(userNote) && materials.isEmpty()) {
             brief = "";
         } else {
-            brief = distill(dsId, modelId, userNote, materials);
+            brief = distill(dsId, modelId, userNote, materials, tableNames);
         }
 
         if (session == null) {
@@ -135,15 +141,16 @@ public class OntologySupplementBriefService {
         return clip(JSONUtil.toJsonPrettyStr(out), WORKER_LIMIT);
     }
 
-    private String distill(String dsId, Long modelId, String userNote, List<OntologyBuildMaterial> materials) {
+    private String distill(String dsId, Long modelId, String userNote, List<OntologyBuildMaterial> materials,
+                           List<String> tableNames) {
         String raw = buildRawBundle(userNote, materials);
         if (raw.length() <= RAW_WRAP_LIMIT || modelId == null) {
             return wrapWithoutLlm(userNote, materials);
         }
         try {
-            List<String> tableNames = schemaContextService.listTableNames(dsId);
-            String user = "真实表名（用于对齐，不要编造）：\n"
-                    + String.join(", ", tableNames)
+            String tableLine = clip(String.join(", ", tableNames), 4000);
+            String user = "真实表名（本次勾选，用于对齐，不要编造）：\n"
+                    + tableLine
                     + "\n\n用户补充与上传材料：\n"
                     + clip(raw, 24000);
             OntologyLlmStreamUtil.StreamResult streamed = chatClientFactory.stream(
@@ -184,6 +191,20 @@ public class OntologySupplementBriefService {
         }
         root.set("rawNotes", rawNotes);
         return clip(root.toString(), RAW_WRAP_LIMIT + 2000);
+    }
+
+    public String formatFilesForPrompt(String dsId, int maxChars) {
+        List<OntologyBuildMaterial> materials = materialService.listEntities(dsId);
+        if (materials == null || materials.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        int perFile = Math.max(1200, maxChars / Math.max(1, materials.size()));
+        for (OntologyBuildMaterial m : materials) {
+            sb.append("【文件 ").append(m.getFileName()).append("】\n");
+            sb.append(clip(m.getExtractedText(), perFile)).append("\n\n");
+        }
+        return clip(sb.toString(), maxChars);
     }
 
     private String compactOverview(String briefJson, int limit, boolean includeEnums) {
@@ -343,7 +364,24 @@ public class OntologySupplementBriefService {
         return sb.toString();
     }
 
-    private static String digestOf(String userNote, List<OntologyBuildMaterial> materials) {
+    private List<String> resolveTableNames(String dsId, List<OntologyTableRef> scope) {
+        List<String> names = schemaContextService.listTableNames(dsId, scope);
+        if (!names.isEmpty()) {
+            return names;
+        }
+        if (scope == null || scope.isEmpty()) {
+            return names;
+        }
+        List<String> fallback = new ArrayList<>();
+        for (OntologyTableRef ref : scope) {
+            if (ref != null && StrUtil.isNotBlank(ref.qualifiedName())) {
+                fallback.add(ref.qualifiedName());
+            }
+        }
+        return fallback;
+    }
+
+    private static String digestOf(String userNote, List<OntologyBuildMaterial> materials, List<String> tableNames) {
         StringBuilder sb = new StringBuilder();
         sb.append(StrUtil.nullToEmpty(userNote)).append('\n');
         for (OntologyBuildMaterial m : materials) {
@@ -352,6 +390,12 @@ public class OntologySupplementBriefService {
                     .append(m.getFileSize()).append('|')
                     .append(StrUtil.length(m.getExtractedText()))
                     .append('\n');
+        }
+        sb.append("tables:");
+        if (tableNames != null) {
+            for (String t : tableNames) {
+                sb.append(t).append(',');
+            }
         }
         return DigestUtil.md5Hex(sb.toString());
     }

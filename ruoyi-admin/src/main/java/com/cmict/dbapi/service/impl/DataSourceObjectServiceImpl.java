@@ -19,11 +19,15 @@ import com.cmict.dbapi.model.ao.DataSourceObjectPageParam;
 import com.cmict.dbapi.model.dto.DataSourceObjectPropertyUpdateDTO;
 import com.cmict.dbapi.model.dto.DataSourceObjectScanDTO;
 import com.cmict.dbapi.model.dto.DataSourceObjectUpdateDTO;
+import com.cmict.dbapi.model.dto.DataSourceTableRefDTO;
 import com.cmict.dbapi.model.vo.AsyncTaskStartVO;
+import com.cmict.dbapi.model.vo.DataSourceNamespaceVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectDetailVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectPageVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectPropertyVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectScanResultVO;
+import com.cmict.dbapi.model.vo.DataSourcePreviewVO;
+import com.cmict.dbapi.model.vo.DataSourceTablePreviewVO;
 import com.cmict.dbapi.model.vo.TaskProgressVO;
 import com.cmict.dbapi.service.IDataSourceObjectService;
 import com.cmict.dbapi.service.IDataSourceService;
@@ -107,6 +111,122 @@ public class DataSourceObjectServiceImpl extends ServiceImpl<DataSourceObjectMap
         return TaskProgressVO.from(progress);
     }
 
+    @Override
+    public DataSourcePreviewVO previewLive(String dsId, List<String> schemas) {
+        DataSource ds = requireDs(dsId);
+        String username = decodeUser(ds);
+        String password = decodePassword(ds);
+        try (Connection conn = openConnection(ds, username, password)) {
+            List<SchemaMetaIntrospector.NamespaceMeta> namespaces =
+                    SchemaMetaIntrospector.listNamespaces(conn, ds.getDbType(), username);
+            List<String> target = schemas;
+            if (CollUtil.isEmpty(target)) {
+                target = namespaces.stream()
+                        .filter(SchemaMetaIntrospector.NamespaceMeta::isCurrent)
+                        .map(SchemaMetaIntrospector.NamespaceMeta::getName)
+                        .collect(Collectors.toList());
+            }
+            List<TableMeta> tables = SchemaMetaIntrospector.listTables(conn, ds.getDbType(), username, target);
+            return toPreview(ds, namespaces, tables);
+        } catch (Exception e) {
+            log.error("预览数据源失败 dsId={}", dsId, e);
+            throw new ParamErrorException("预览失败：" + StrUtil.blankToDefault(e.getMessage(), "无法连接数据源"));
+        }
+    }
+
+    @Override
+    public DataSourcePreviewVO inventoryScanned(String dsId) {
+        requireDs(dsId);
+        List<DataSourceObject> objects = list(new LambdaQueryWrapper<DataSourceObject>()
+                .eq(DataSourceObject::getDsId, dsId)
+                .eq(DataSourceObject::getDeleted, 0)
+                .orderByAsc(DataSourceObject::getTableSchema)
+                .orderByAsc(DataSourceObject::getTableName));
+        Map<String, Long> countByNs = objects.stream()
+                .collect(Collectors.groupingBy(
+                        o -> StrUtil.blankToDefault(o.getTableSchema(), ""),
+                        Collectors.counting()));
+        DataSourcePreviewVO vo = new DataSourcePreviewVO()
+                .setDsId(dsId)
+                .setDbType(dataSourceService.getById(dsId).getDbType())
+                .setNamespaceLabel(SchemaMetaIntrospector.namespaceLabel(
+                        dataSourceService.getById(dsId).getDbType()));
+        for (Map.Entry<String, Long> e : countByNs.entrySet()) {
+            if (StrUtil.isBlank(e.getKey())) {
+                continue;
+            }
+            vo.getNamespaces().add(new DataSourceNamespaceVO()
+                    .setName(e.getKey())
+                    .setCurrent(false)
+                    .setTableCount(e.getValue().intValue()));
+        }
+        for (DataSourceObject obj : objects) {
+            vo.getTables().add(new DataSourceTablePreviewVO()
+                    .setTableSchema(obj.getTableSchema())
+                    .setTableName(obj.getTableName())
+                    .setTableComment(obj.getTableComment())
+                    .setResourceName(obj.getResourceName()));
+        }
+        return vo;
+    }
+
+    private DataSourcePreviewVO toPreview(DataSource ds,
+                                          List<SchemaMetaIntrospector.NamespaceMeta> namespaces,
+                                          List<TableMeta> tables) {
+        Map<String, Long> countByNs = tables.stream()
+                .collect(Collectors.groupingBy(
+                        t -> StrUtil.blankToDefault(t.getTableSchema(), ""),
+                        Collectors.counting()));
+        DataSourcePreviewVO vo = new DataSourcePreviewVO()
+                .setDsId(ds.getId())
+                .setDbType(ds.getDbType())
+                .setNamespaceLabel(SchemaMetaIntrospector.namespaceLabel(ds.getDbType()));
+        for (SchemaMetaIntrospector.NamespaceMeta ns : namespaces) {
+            if (ns.isCurrent()) {
+                vo.setCurrentNamespace(ns.getName());
+            }
+            vo.getNamespaces().add(new DataSourceNamespaceVO()
+                    .setName(ns.getName())
+                    .setCurrent(ns.isCurrent())
+                    .setTableCount(countByNs.getOrDefault(ns.getName(), 0L).intValue()));
+        }
+        for (TableMeta table : tables) {
+            vo.getTables().add(new DataSourceTablePreviewVO()
+                    .setTableSchema(table.getTableSchema())
+                    .setTableName(table.getTableName())
+                    .setTableComment(table.getTableComment())
+                    .setResourceName(table.getResourceName()));
+        }
+        return vo;
+    }
+
+    private DataSource requireDs(String dsId) {
+        if (StrUtil.isBlank(dsId)) {
+            throw new ParamErrorException("数据源ID不能为空");
+        }
+        DataSource ds = dataSourceService.getById(dsId);
+        if (ds == null) {
+            throw new ParamErrorException("数据源不存在");
+        }
+        return ds;
+    }
+
+    private String decodeUser(DataSource ds) {
+        try {
+            return Sm4Util.decode(ds.getUsername());
+        } catch (Exception e) {
+            return ds.getUsername();
+        }
+    }
+
+    private String decodePassword(DataSource ds) {
+        try {
+            return Sm4Util.decode(ds.getPassword());
+        } catch (Exception e) {
+            return ds.getPassword();
+        }
+    }
+
     private DataSourceObjectScanResultVO doScan(DataSourceObjectScanDTO dto, String taskId) throws Exception {
         String dsId = dto.getDsId();
         DataSource ds = dataSourceService.getById(dsId);
@@ -134,7 +254,12 @@ public class DataSourceObjectServiceImpl extends ServiceImpl<DataSourceObjectMap
         int propertyCount = 0;
 
         try (Connection conn = openConnection(ds, username, password)) {
-            List<TableMeta> tables = SchemaMetaIntrospector.listTables(conn, ds.getDbType(), username);
+            List<TableMeta> tables = SchemaMetaIntrospector.listTables(
+                    conn, ds.getDbType(), username, dto.getSchemas());
+            tables = filterSelectedTables(tables, dto.getTables());
+            if (tables.isEmpty()) {
+                throw new ParamErrorException("没有可扫描的表，请先选择库/模式和表");
+            }
             if (taskId != null) {
                 TaskProgressStore.start(taskId, tables.size(), "开始扫描，共 " + tables.size() + " 张表");
             }
@@ -221,8 +346,6 @@ public class DataSourceObjectServiceImpl extends ServiceImpl<DataSourceObjectMap
             }
         }
 
-        softDeleteMissingObjects(existingObjectMap, scannedKeys, scanTime);
-
         return new DataSourceObjectScanResultVO()
                 .setObjectCount(objectCount)
                 .setPropertyCount(propertyCount)
@@ -240,7 +363,11 @@ public class DataSourceObjectServiceImpl extends ServiceImpl<DataSourceObjectMap
                     .or()
                     .like(DataSourceObject::getResourceName, param.getTableName()));
         }
-        wrapper.orderBy(true, ObjectUtil.equal(1, cond.getAscFlag()), DataSourceObject::getResourceName);
+        if (StrUtil.isNotBlank(param.getTableSchema())) {
+            wrapper.eq(DataSourceObject::getTableSchema, param.getTableSchema());
+        }
+        wrapper.orderByAsc(DataSourceObject::getTableSchema)
+                .orderBy(true, ObjectUtil.equal(1, cond.getAscFlag()), DataSourceObject::getResourceName);
         page(page, wrapper);
 
         Page<DataSourceObjectPageVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
@@ -307,6 +434,24 @@ public class DataSourceObjectServiceImpl extends ServiceImpl<DataSourceObjectMap
         propertyMapper.deleteByDsId(dsId);
         baseMapper.deleteByDsId(dsId);
         return true;
+    }
+
+    private List<TableMeta> filterSelectedTables(List<TableMeta> tables, List<DataSourceTableRefDTO> selected) {
+        if (CollUtil.isEmpty(selected)) {
+            return tables;
+        }
+        Set<String> keys = new HashSet<>();
+        for (DataSourceTableRefDTO ref : selected) {
+            if (ref == null || StrUtil.isBlank(ref.getTableName())) {
+                continue;
+            }
+            keys.add(SchemaMetaIntrospector.buildObjectKey(ref.getTableSchema(), ref.getTableName()));
+            keys.add(SchemaMetaIntrospector.buildObjectKey("", ref.getTableName()));
+        }
+        return tables.stream()
+                .filter(t -> keys.contains(SchemaMetaIntrospector.buildObjectKey(t.getTableSchema(), t.getTableName()))
+                        || keys.contains(SchemaMetaIntrospector.buildObjectKey("", t.getTableName())))
+                .collect(Collectors.toList());
     }
 
     private Connection openConnection(DataSource ds, String username, String password) throws Exception {

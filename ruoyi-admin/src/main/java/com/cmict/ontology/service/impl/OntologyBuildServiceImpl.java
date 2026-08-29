@@ -8,6 +8,7 @@ import com.cmict.frame.container.exception.ParamErrorException;
 import com.cmict.ontology.graph.OntologyGraphFactory;
 import com.cmict.ontology.graph.OntologyState;
 import com.cmict.ontology.graph.StepEmitter;
+import com.cmict.ontology.model.OntologyTableRef;
 import com.cmict.ontology.model.dto.OntologyAnalyzeDTO;
 import com.cmict.ontology.model.dto.OntologyGenerateDTO;
 import com.cmict.ontology.model.vo.OntologyChatSessionVO;
@@ -18,7 +19,10 @@ import com.cmict.ontology.service.IOntologyChatTraceService;
 import com.cmict.ontology.service.IOntologyMaterialService;
 import com.cmict.ontology.service.IOntologyService;
 import com.cmict.ontology.service.OntologySupplementBriefService;
+import com.cmict.ontology.service.OntologyTableProfileService;
 import com.cmict.ontology.service.SchemaContextService;
+import com.cmict.ontology.support.OntologyTableRefs;
+import com.cmict.dbapi.model.vo.DataSourcePreviewVO;
 import com.cmict.ontology.util.OntologyLlmStreamUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +55,8 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
     private final IOntologyChatTraceService chatTraceService;
     private final IOntologyMaterialService ontologyMaterialService;
     private final OntologySupplementBriefService supplementBriefService;
+    private final OntologyTableProfileService tableProfileService;
+    private final com.cmict.dbapi.service.IDataSourceObjectService dataSourceObjectService;
 
     @Autowired
     @Qualifier("taskProgressExecutor")
@@ -79,6 +85,12 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
     }
 
     @Override
+    public DataSourcePreviewVO scannedInventory(String dsId) {
+        validateDsExists(dsId);
+        return dataSourceObjectService.inventoryScanned(dsId);
+    }
+
+    @Override
     public SseEmitter analyzeStream(OntologyAnalyzeDTO dto) {
         validateDsExists(dto.getDsId());
         if (dto.getModelId() == null) {
@@ -89,20 +101,31 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
             throw new ParamErrorException(ready.getMessage());
         }
 
-        String schemaText = schemaContextService.buildSchemaSummaryText(dto.getDsId());
+        var scope = resolveScope(dto.getDsId(), dto.getTables());
+        if (scope.isEmpty()) {
+            throw new ParamErrorException("请至少选择一张表进行分析");
+        }
+        chatTraceService.saveSelectedTables(dto.getDsId(), dto.getModelId(), OntologyTableRefs.toJson(scope));
+        String schemaText = schemaContextService.buildSchemaSummaryText(dto.getDsId(), scope);
         String systemPrompt = graphFactory.getSchemaAnalyzePrompt();
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
-        taskProgressExecutor.execute(() -> runAnalyze(dto, schemaText, systemPrompt, emitter));
+        taskProgressExecutor.execute(() -> runAnalyze(dto, scope, schemaText, systemPrompt, emitter));
         return emitter;
     }
 
-    private void runAnalyze(OntologyAnalyzeDTO dto, String schemaText, String systemPrompt, SseEmitter emitter) {
+    private void runAnalyze(OntologyAnalyzeDTO dto, java.util.List<OntologyTableRef> scope,
+                            String schemaText, String systemPrompt, SseEmitter emitter) {
         AtomicBoolean completed = new AtomicBoolean(false);
         try {
             chatTraceService.ensureSession(dto.getDsId(), dto.getModelId());
-            String brief = supplementBriefService.ensureBrief(dto.getDsId(), dto.getModelId(), dto.getUserNote());
+            String brief = supplementBriefService.ensureBrief(dto.getDsId(), dto.getModelId(), dto.getUserNote(), scope);
+            String profile = tableProfileService.profileForAnalyze(dto.getDsId(), scope);
+            String schemaWithProfile = schemaText;
+            if (StrUtil.isNotBlank(profile)) {
+                schemaWithProfile = schemaText + "\n" + profile;
+            }
             log.info("开始 Schema 分析流式调用, dsId={}, schemaChars={}, briefChars={}", dto.getDsId(),
-                    schemaText == null ? 0 : schemaText.length(),
+                    schemaWithProfile == null ? 0 : schemaWithProfile.length(),
                     brief == null ? 0 : brief.length());
 
             // 分析：思考 + 回答分离；低 effort + 高 max_tokens，避免 CoT 吃光输出额度
@@ -115,9 +138,11 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
                             .build(),
                     systemPrompt,
                     "请分析以下数据库 Schema，用中文输出业务域划分、核心对象与潜在关系的摘要，便于用户确认是否开始生成本体。"
+                            + "可结合【补充简报】中的口径、枚举与同义词；表和字段以下方 Schema 为准，不要编造材料里没有的表。"
+                            + "样例行与 inferredEnum 用于判断状态/类型等枚举字段；用户已补充的 enum 优先，未补充的用库中去重码值。"
                             + "先在内部简要思考，最终回答请用 Markdown 结构化输出，不要把最终摘要只写在思考里。\n\n"
                             + buildAnalyzeUserExtra(dto.getUserNote(), brief)
-                            + schemaText,
+                            + schemaWithProfile,
                     new OntologyLlmStreamUtil.TokenSink() {
                         @Override
                         public void onThinking(String delta) {
@@ -245,8 +270,11 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
                     + "【已有分析结论】\n" + session.getAnalyzeContent();
         }
         init.put(OntologyState.USER_NOTE, note);
-        String brief = supplementBriefService.ensureBrief(dto.getDsId(), dto.getModelId(), dto.getUserNote());
+        var scope = resolveScopeOrAll(dto.getDsId(), dto.getTables());
+        String brief = supplementBriefService.ensureBrief(dto.getDsId(), dto.getModelId(), dto.getUserNote(), scope);
         init.put(OntologyState.SUPPLEMENT_BRIEF, brief);
+        init.put(OntologyState.SELECTED_TABLES_JSON, OntologyTableRefs.toJson(scope));
+        chatTraceService.saveSelectedTables(dto.getDsId(), dto.getModelId(), OntologyTableRefs.toJson(scope));
 
         try {
             graphFactory.getCompiledGraph().invoke(init);
@@ -316,6 +344,35 @@ public class OntologyBuildServiceImpl implements IOntologyBuildService {
                         event.get("result"), 0);
             }
         }
+    }
+
+    private java.util.List<com.cmict.ontology.model.OntologyTableRef> resolveScope(
+            String dsId, java.util.List<com.cmict.dbapi.model.dto.DataSourceTableRefDTO> incoming) {
+        var fromDto = OntologyTableRefs.fromDto(incoming);
+        if (!fromDto.isEmpty()) {
+            return fromDto;
+        }
+        OntologyChatSessionVO session = chatTraceService.getSession(dsId);
+        if (session != null) {
+            return OntologyTableRefs.fromJson(session.getSelectedTablesJson());
+        }
+        return java.util.List.of();
+    }
+
+    private java.util.List<com.cmict.ontology.model.OntologyTableRef> resolveScopeOrAll(
+            String dsId, java.util.List<com.cmict.dbapi.model.dto.DataSourceTableRefDTO> incoming) {
+        var scope = resolveScope(dsId, incoming);
+        if (!scope.isEmpty()) {
+            return scope;
+        }
+        DataSourcePreviewVO inventory = dataSourceObjectService.inventoryScanned(dsId);
+        java.util.List<com.cmict.ontology.model.OntologyTableRef> all = new java.util.ArrayList<>();
+        if (inventory != null && inventory.getTables() != null) {
+            for (var t : inventory.getTables()) {
+                all.add(com.cmict.ontology.model.OntologyTableRef.of(t.getTableSchema(), t.getTableName()));
+            }
+        }
+        return all;
     }
 
     private String buildAnalyzeUserExtra(String userNote, String brief) {

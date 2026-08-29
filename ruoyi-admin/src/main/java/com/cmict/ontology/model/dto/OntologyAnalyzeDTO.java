@@ -19,4 +19,7 @@ public class OntologyAnalyzeDTO {
 
     @Schema(description = "用户补充说明")
     private String userNote;
+
+    @Schema(description = "参与分析的表，空则使用会话中已保存的选择")
+    private java.util.List<com.cmict.dbapi.model.dto.DataSourceTableRefDTO> tables;
 }

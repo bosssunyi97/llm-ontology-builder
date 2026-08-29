@@ -57,6 +57,19 @@ public class OntologyChatTraceServiceImpl implements IOntologyChatTraceService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void saveSelectedTables(String dsId, Long modelId, String selectedTablesJson) {
+        ensureSession(dsId, modelId);
+        OntologyChatSession session = sessionMapper.selectByDsId(dsId);
+        if (session == null) {
+            return;
+        }
+        session.setSelectedTablesJson(selectedTablesJson);
+        session.setUpdateTime(new Date());
+        sessionMapper.updateById(session);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveAnalyzeResult(String dsId, Long modelId, String thinking, String content) {
         OntologyChatSessionVO vo = ensureSession(dsId, modelId);
         OntologyChatSession session = sessionMapper.selectByDsId(dsId);
@@ -187,6 +200,8 @@ public class OntologyChatTraceServiceImpl implements IOntologyChatTraceService {
         vo.setAnalyzeThinking(thinking);
         vo.setAnalyzeContent(content);
         vo.setUserNote(session.getUserNote());
+        vo.setSelectedTablesJson(session.getSelectedTablesJson());
+        vo.setTargetMacroId(session.getTargetMacroId());
         vo.setUpdateTime(session.getUpdateTime());
         vo.setSteps(stepMapper.listBySessionId(session.getId()));
         return vo;

@@ -88,6 +88,7 @@
 
 <script>
 import { listPublishedOntology, ontologyConnectorUrl, rotateOntologyCredential } from "../api";
+import { goOntologyPage } from "@/utils/dsRouteContext";
 
 export default {
   name: "OntologyApply",
@@ -168,7 +169,10 @@ export default {
       this.queryParams.dsName = "";
     },
     goPreview(row) {
-      this.$router.push({ path: "/ontologyBuilder/preview", query: { dsId: row.dsId } });
+      goOntologyPage(this.$router, "/ontologyBuilder/preview", {
+        dsId: row.dsId,
+        dsName: row.dsName
+      });
     },
     openConnectorDialog(row) {
       this.connectorRow = row;

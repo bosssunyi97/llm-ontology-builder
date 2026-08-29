@@ -16,4 +16,7 @@ public class DataSourceObjectPageParam implements Serializable {
 
     @Schema(description = "表名模糊查询")
     private String tableName;
+
+    @Schema(description = "库/模式精确筛选")
+    private String tableSchema;
 }

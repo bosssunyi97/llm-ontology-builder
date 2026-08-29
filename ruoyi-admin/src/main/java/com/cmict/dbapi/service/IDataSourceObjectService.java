@@ -11,6 +11,7 @@ import com.cmict.dbapi.model.vo.AsyncTaskStartVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectDetailVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectPageVO;
 import com.cmict.dbapi.model.vo.DataSourceObjectScanResultVO;
+import com.cmict.dbapi.model.vo.DataSourcePreviewVO;
 import com.cmict.dbapi.model.vo.TaskProgressVO;
 import com.cmict.frame.mybatisplus.model.PageParam;
 
@@ -25,6 +26,10 @@ public interface IDataSourceObjectService extends IService<DataSourceObject> {
     AsyncTaskStartVO startScanAsync(DataSourceObjectScanDTO dto);
 
     TaskProgressVO getScanProgress(String taskId);
+
+    DataSourcePreviewVO previewLive(String dsId, java.util.List<String> schemas);
+
+    DataSourcePreviewVO inventoryScanned(String dsId);
 
     Page<DataSourceObjectPageVO> pageObjects(PageParam cond, DataSourceObjectPageParam param);
 

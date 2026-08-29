@@ -6,6 +6,7 @@ import com.cmict.dbapi.entity.DataSourceObject;
 import com.cmict.dbapi.entity.DataSourceObjectProperty;
 import com.cmict.dbapi.mapper.DataSourceObjectMapper;
 import com.cmict.dbapi.mapper.DataSourceObjectPropertyMapper;
+import com.cmict.ontology.model.OntologyTableRef;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,18 +24,32 @@ public class SchemaContextService {
     private final DataSourceObjectPropertyMapper propertyMapper;
 
     public int countTables(String dsId) {
-        return listObjects(dsId).size();
+        return countTables(dsId, null);
+    }
+
+    public int countTables(String dsId, List<OntologyTableRef> scope) {
+        return listObjects(dsId, scope).size();
     }
 
     public List<String> listTableNames(String dsId) {
-        return listObjects(dsId).stream()
-                .map(DataSourceObject::getTableName)
+        return listTableNames(dsId, null);
+    }
+
+    public List<String> listTableNames(String dsId, List<OntologyTableRef> scope) {
+        return listObjects(dsId, scope).stream()
+                .map(o -> StrUtil.isNotBlank(o.getTableSchema())
+                        ? o.getTableSchema() + "." + o.getTableName()
+                        : o.getTableName())
                 .filter(StrUtil::isNotBlank)
                 .toList();
     }
 
     public String buildSchemaText(String dsId) {
-        List<DataSourceObject> objects = listObjects(dsId);
+        return buildSchemaText(dsId, null);
+    }
+
+    public String buildSchemaText(String dsId, List<OntologyTableRef> scope) {
+        List<DataSourceObject> objects = listObjects(dsId, scope);
         if (objects.isEmpty()) {
             return "";
         }
@@ -182,10 +197,14 @@ public class SchemaContextService {
     }
 
     public String buildSchemaTextForTables(String dsId, List<String> tables) {
+        return buildSchemaTextForTables(dsId, tables, null);
+    }
+
+    public String buildSchemaTextForTables(String dsId, List<String> tables, List<OntologyTableRef> scope) {
         if (tables == null || tables.isEmpty()) {
-            return buildSchemaText(dsId);
+            return buildSchemaText(dsId, scope);
         }
-        String full = buildSchemaText(dsId);
+        String full = buildSchemaText(dsId, scope);
         StringBuilder sb = new StringBuilder();
         sb.append("# 任务相关 Schema 片段\n");
         for (String table : tables) {
@@ -217,7 +236,11 @@ public class SchemaContextService {
      * 分析阶段用的精简 Schema：表 + 注释 + 主键/外键线索字段名，避免上下文过大导致首包超时。
      */
     public String buildSchemaSummaryText(String dsId) {
-        List<DataSourceObject> objects = listObjects(dsId);
+        return buildSchemaSummaryText(dsId, null);
+    }
+
+    public String buildSchemaSummaryText(String dsId, List<OntologyTableRef> scope) {
+        List<DataSourceObject> objects = listObjects(dsId, scope);
         if (objects.isEmpty()) {
             return "";
         }
@@ -264,10 +287,23 @@ public class SchemaContextService {
     }
 
     private List<DataSourceObject> listObjects(String dsId) {
-        return objectMapper.selectList(new LambdaQueryWrapper<DataSourceObject>()
+        return listObjects(dsId, null);
+    }
+
+    public List<DataSourceObject> listObjects(String dsId, List<OntologyTableRef> scope) {
+        List<DataSourceObject> all = objectMapper.selectList(new LambdaQueryWrapper<DataSourceObject>()
                 .eq(DataSourceObject::getDsId, dsId)
                 .eq(DataSourceObject::getDeleted, 0)
+                .orderByAsc(DataSourceObject::getTableSchema)
                 .orderByAsc(DataSourceObject::getTableName));
+        if (scope == null || scope.isEmpty()) {
+            return all;
+        }
+        return all.stream().filter(o -> inScope(o, scope)).toList();
+    }
+
+    private boolean inScope(DataSourceObject obj, List<OntologyTableRef> scope) {
+        return scope.stream().anyMatch(r -> r.matches(obj.getTableSchema(), obj.getTableName()));
     }
 
     private List<DataSourceObjectProperty> listProperties(String dsId) {

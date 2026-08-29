@@ -150,6 +150,7 @@
                       <div class="prop-phys">
                         <code>{{ p.column || "—" }}</code>
                         <span v-if="p.dataType" class="dtype">{{ p.dataType }}</span>
+                        <span v-if="p.valueMappingText" class="enum-chip">枚举</span>
                       </div>
                     </div>
                     <el-select
@@ -174,6 +175,15 @@
                       :rows="2"
                       placeholder="这个字段在业务上表示什么"
                     />
+                    <div class="enum-block">
+                      <span>枚举码值 valueMapping</span>
+                      <el-input
+                        v-model="p.valueMappingText"
+                        type="textarea"
+                        :rows="3"
+                        placeholder="一行一个，如 BLUE=蓝色 或 0=待处理"
+                      />
+                    </div>
                     <div class="extra-grid">
                       <div>
                         <span>同义词</span>
@@ -315,6 +325,20 @@ export default {
         deletedValue: ""
       };
     },
+    mappingToText(map) {
+      if (!map || typeof map !== "object" || Array.isArray(map)) return "";
+      return Object.keys(map).map(k => k + "=" + (map[k] == null ? "" : map[k])).join("\n");
+    },
+    textToMapping(text) {
+      const out = {};
+      String(text || "").split(/[\n;]+/).forEach(line => {
+        const s = line.trim();
+        if (!s) return;
+        const m = s.match(/^([^=:：]+)[=:：](.*)$/);
+        if (m) out[m[1].trim()] = (m[2] || "").trim();
+      });
+      return out;
+    },
     roleShort(role) {
       return ({
         IDENTIFIER: "ID",
@@ -376,6 +400,7 @@ export default {
         dataType: (p.physical && p.physical.dataType) || "",
         nullable: p.physical ? !!p.physical.nullable : true,
         length: p.physical && p.physical.length != null ? String(p.physical.length) : "",
+        valueMappingText: this.mappingToText(p.valueMapping),
         raw: p
       }));
     },
@@ -428,6 +453,12 @@ export default {
         raw.physical.dataType = p.dataType;
         raw.physical.nullable = p.nullable;
         raw.physical.length = p.length === "" ? null : (Number(p.length) || p.length);
+        const mapping = this.textToMapping(p.valueMappingText);
+        if (Object.keys(mapping).length) {
+          raw.valueMapping = mapping;
+        } else {
+          delete raw.valueMapping;
+        }
         return raw;
       });
       doc.object = obj;
@@ -738,6 +769,19 @@ export default {
   margin-top: 2px;
   code { font-size: 11px; color: #6b7280; }
   .dtype { margin-left: 8px; font-size: 11px; color: #9aa3af; }
+  .enum-chip {
+    margin-left: 8px;
+    font-size: 10px;
+    color: #64748b;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    padding: 0 6px;
+    line-height: 16px;
+  }
+}
+.enum-block {
+  margin-top: 10px;
+  span { display: block; font-size: 11px; color: #9aa3af; margin-bottom: 4px; }
 }
 
 .chevron { color: #c4c4c4; font-size: 12px; }

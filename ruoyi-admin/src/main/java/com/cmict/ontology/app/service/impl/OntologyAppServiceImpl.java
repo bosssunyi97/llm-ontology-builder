@@ -23,6 +23,7 @@ import com.cmict.ontology.entity.OntologyMacro;
 import com.cmict.ontology.entity.OntologyObject;
 import com.cmict.ontology.mapper.OntologyMacroMapper;
 import com.cmict.ontology.mapper.OntologyObjectMapper;
+import com.cmict.ontology.support.OntologyMacroResolver;
 import com.cmict.ontology.model.vo.OntologyObjectVO;
 import com.cmict.ontology.service.IOntologyService;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +52,7 @@ public class OntologyAppServiceImpl implements IOntologyAppService {
     private final ISqlExecutingService sqlExecutingService;
     private final OntologyAppTokenService tokenService;
     private final OntologyAppProperties properties;
+    private final OntologyMacroResolver macroResolver;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -320,7 +322,7 @@ public class OntologyAppServiceImpl implements IOntologyAppService {
         if (StrUtil.isBlank(dsId)) {
             throw new ParamErrorException("数据源ID不能为空");
         }
-        OntologyMacro macro = macroMapper.selectByDsId(dsId);
+        OntologyMacro macro = macroResolver.findActive(dsId);
         if (macro == null) {
             throw new ParamErrorException("该数据源尚未构建本体");
         }

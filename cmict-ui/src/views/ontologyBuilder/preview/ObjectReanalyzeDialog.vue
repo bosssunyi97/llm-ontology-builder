@@ -371,6 +371,19 @@ export default {
         files: this.files.map(f => ({ fileName: f.fileName, content: f.content }))
       };
     },
+    buildGeneratePayload() {
+      const payload = this.buildPayload();
+      const analysis = (this.analyzeContent || "").trim();
+      if (!analysis) {
+        return payload;
+      }
+      const clipped = analysis.length > 8000 ? analysis.slice(0, 8000) + "\n...(truncated)" : analysis;
+      const prefix = "【初步分析结论，请把其中的枚举码值写入对应字段的 valueMapping】\n";
+      payload.userNote = payload.userNote
+        ? payload.userNote + "\n\n" + prefix + clipped
+        : prefix + clipped;
+      return payload;
+    },
     unwrap(payload) {
       let p = payload;
       if (typeof payload === "string") {
@@ -424,7 +437,7 @@ export default {
       this.scrollGenOut();
       try {
         await reanalyzeObjectGenerateStream(
-          this.buildPayload(),
+          this.buildGeneratePayload(),
           (event, payload) => this.handleGenerate(event, payload),
           err => { throw err; }
         );

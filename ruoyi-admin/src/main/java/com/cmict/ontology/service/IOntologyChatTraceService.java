@@ -11,6 +11,8 @@ public interface IOntologyChatTraceService {
 
     void saveAnalyzeResult(String dsId, Long modelId, String thinking, String content);
 
+    void saveSelectedTables(String dsId, Long modelId, String selectedTablesJson);
+
     void beginGenerate(String dsId, Long modelId, String userNote);
 
     void upsertStep(String dsId, String phase, String stepId, String title, String status,
