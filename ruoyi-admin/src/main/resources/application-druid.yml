@@ -64,7 +64,6 @@ spring:
             # DeepSeek 官方 API 地址（必须设置）
             base-url: https://api.deepseek.com
             # 从 https://platform.deepseek.com/api_keys 获取
-            api-key: sk-6d7c309ab94c499c8054f9b2845607ae
             chat:
                 options:
                     # 推荐模型（根据需求选择）
